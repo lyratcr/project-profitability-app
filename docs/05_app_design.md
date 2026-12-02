@@ -118,6 +118,17 @@ The PM uses this table to ask people for fixes before Monday's approval.
 
 **Hours not yet in Project Ops:** `[Hours Not Yet Billed_app]` for the period (logged in Synerion, not yet integrated).
 
+### Project History, closed projects (PM app `/history`, build plan 6.19)
+
+Ion, 2026-12-02 (open item #31, option C; mockup approved the same day). The PMs close their projects in Project Operations (Carolina, Accounting), and the app takes the status only from there: `dim_project[project_status]` (Active / Closed; Closed = `statecode` 1, whether the PM closed it, `statuscode` 192350000, or it was made inactive, `statuscode` 2; internal projects outside Project Ops are Active).
+
+- **Tabs:** Project Health shows only active projects, Project History only closed ones (second tab). Each tab's project and PM lists, the "All projects (N)" count and the project in the URL follow its status; with nothing picked, the tab sends its whole project list to every query, so the other status never reaches it.
+- **Several projects:** totals from `projects-kpis.dax` (closed projects in the selection, SOW, Billed, Final % of SOW) and the **Closed projects** table from `projects-history.dax`: project and customer, PM, status (Closed by PM / Inactive), last day with hours, last day billed, SOW, Billed, % of SOW. Most recent activity first; 25 rows, then "Show all". A project's name opens it.
+- **One project:** Project Progress as its final result. Banner "Closed in Project Operations · last hours · last billed · planned finish" with a link back to the list; act 1 "How it ended": the project budget card (no days left) and **Whole project** (status, hours logged, last day with hours, last day billed, planned finish, PM) instead of last week / this week; acts 2 and 3 unchanged, with their windows ending at the project's last activity (last day with hours, else last day billed, never after today) instead of today; no Monday banner, no act 4.
+- **No closing date:** Project Operations keeps none (`msdyn_actualend` and `msdyn_statusupdatedon` are empty), so the history reads the last activity.
+- **No SOW left:** some closed projects have no Backlog left in the model (6 of 27 on 2026-12-02), so SOW, Variance and the shares show "—" (the model's % would read 0% and the variance would read as over the SOW); the budget card in Project Health does the same.
+- **Measures and columns (`08` § 25, proposed):** `Project Last Hours Date_app`, `Project Last Billed Date_app`; `dim_project[project_status]`, `[project_status_reason]`, `[project_finish_date]` from gold.
+
 ## 4. Dependencies before P6 is useful
 
 Numbers are open items in `04_decisions_and_open_items.md`.

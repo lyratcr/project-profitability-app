@@ -1380,3 +1380,29 @@ RETURN IF ( NOT ISBLANK ( _global ), _global, CALCULATE ( MAX ( fact_profitabili
 
 **Validated (2026-11-19):** without a role, gold columns = old global measures (2026-11-14 revenue, 2026-11-18 Synerion). Impersonating `isanlee@auxis.com` with `Project access_app` (10 projects): 2026-11-14 and 2026-11-18 (was 2026-04-23 for revenue). Impersonating Iliak was refused by the service (no permission to impersonate that user), so his case is to confirm in the app.
 
+## 25. Project History (PM app, build plan 6.19, open item #31): CREATED 2026-12-02
+
+Ion approved the two measures ("Sí, créalas", 2026-12-02); created on the published model with the Power BI modeling MCP and exported to `model/definition`. The three `dim_project` columns were added the same day after Ion's gold deploy (288 Active, 5 Not in Project Ops, 9 Closed by PM, 18 Inactive keys); see the `04` log for the Edit tables incident. The app code that reads them is built on `feat/project-status`; nothing is released until the columns exist.
+
+**Columns** (Direct Lake, from gold `add_project_manager`, deployed by Ion first; hidden: no; not calculated): on `dim_project`, `project_status` (Active / Closed), `project_status_reason` (Active / Closed by PM / Inactive / Not in Project Ops) and `project_finish_date` (date, planned `msdyn_finish` of the Project Ops record that gives the PM). Folder: none (dimension columns, like `project_manager_name`).
+
+### Project Last Hours Date_app
+
+The project's last day with Synerion hours, whatever dates the page filters. Folder `_app\Projects` · format `yyyy-mm-dd`.
+
+```dax
+CALCULATE ( MAX ( fact_profitability_metrics[transaction_date] ), REMOVEFILTERS ( dim_calendar ) )
+```
+
+### Project Last Billed Date_app
+
+The project's last day with Actual revenue (all revenue types), whatever dates the page filters. Can be after today: Accounting dates some Actual lines in the future (log 2026-11-24); the app never reads a page past today. Folder `_app\Projects` · format `yyyy-mm-dd`.
+
+```dax
+CALCULATE ( MAX ( fact_revenue_metrics[transaction_date] ), KEEPFILTERS ( fact_revenue_metrics[scenario] = "Actual" ), REMOVEFILTERS ( dim_calendar ) )
+```
+
+Unlike `Last Synerion Date_app` and `Last Revenue Date_app` (§ 24: the global integration dates, outside row-level security), these follow the project filter.
+
+**Checked on the published model (2026-12-02), first as `DEFINE MEASURE`, then the created measures (same values):** PEP-402-06 (closed by its PM) 2025-01-17 / 2025-01-17, 640 h, SOW blank, Billed $0; CAT-401-01 2025-03-14 / 2025-03-14, Billed $21,451.67, SOW blank; GT-Securit (inactive) 2026-12-01 / blank, 1,082.83 h; KWP-401-01 (active) 2026-12-01 / 2026-11-27. The whole `projects-history.dax` ran with these and the existing measures (without the two new `dim_project` columns, which don't exist yet).
+

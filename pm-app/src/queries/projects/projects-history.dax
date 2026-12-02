@@ -1,0 +1,27 @@
+// Project History (Ion, 2026-12-02, build plan 6.19, open item #31): one row per closed project in scope, with how it
+// ended. The project budget card's measures (whole project life, they ignore the date filter), the hours logged over
+// the whole project, the last day with Synerion hours and the last day with Actual revenue (per project, not the global
+// integration dates), and Project Ops facts from dim_project: PM, why it is closed (Closed by PM / Inactive) and the
+// planned finish. Project Ops keeps no closing date (log 2026-12-02), so the history reads the last activity instead.
+// Most recent activity first. The filters carry the closed project keys only (no dates).
+EVALUATE
+FILTER (
+    SUMMARIZECOLUMNS (
+        dim_project[project_key],
+        dim_project[project_name],
+        dim_project[project_customer],
+        dim_project[project_manager_name],
+        dim_project[project_status_reason],
+        dim_project[project_finish_date],
+        /* @filters */
+        "Planned", [Total Planned Revenue_app],
+        "Billed", [Revenue Billed to Date_app],
+        "LeftToBill", [Revenue Left to Bill_app],
+        "Progress", [Billing Progress %_app],
+        "Hours", [Hours To Date_app],
+        "LastHours", [Project Last Hours Date_app],
+        "LastBilled", [Project Last Billed Date_app]
+    ),
+    NOT ISBLANK ( dim_project[project_key] )
+)
+ORDER BY [LastHours] DESC, [LastBilled] DESC, dim_project[project_key]

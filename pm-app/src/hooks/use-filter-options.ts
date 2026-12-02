@@ -1,6 +1,6 @@
 import type { QueryTable } from "@microsoft/rayfin-connector-fabric-semanticmodel";
 import { useSemanticModelQuery } from "@/hooks/use-semantic-model-query";
-import { readOrg, type FilterOptions } from "@/lib/filters";
+import { readOrg, type FilterOptions, type ProjectOption } from "@/lib/filters";
 import { countryOptions, customerOptions, optionColumns, orgOptions, projectOptions } from "@/queries/filters";
 
 export interface FilterOptionsResult {
@@ -77,10 +77,12 @@ export function useFilterOptions(params: URLSearchParams, appliesOrg: boolean, a
     const keys = column(projectQ.data.table, optionColumns.projectKey);
     const names = column(projectQ.data.table, optionColumns.projectName);
     const managers = column(projectQ.data.table, optionColumns.projectManager);
+    const statuses = column(projectQ.data.table, optionColumns.projectStatus);
     const text = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
     const projects = keys
-        .map((key, i) => ({ key, name: text(names[i]), pm: text(managers[i]) }))
-        .filter((p): p is { key: string; name: string | null; pm: string | null } => typeof p.key === "string" && p.key !== "");
+        // Closed only when the model says so (#31): internal projects outside Project Ops and keys missing from dim_project are active.
+        .map((key, i) => ({ key, name: text(names[i]), pm: text(managers[i]), status: text(statuses[i]) === "Closed" ? ("Closed" as const) : ("Active" as const) }))
+        .filter((p): p is ProjectOption => typeof p.key === "string" && p.key !== "");
 
     return {
         options: {

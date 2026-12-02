@@ -2,9 +2,9 @@
 role 'Project access_app'
 	modelPermission: read
 
-	tablePermission security_project_access_app = [user_upn] = LOWER ( USERPRINCIPALNAME () )
-
 	tablePermission dim_project = [project_key] IN CALCULATETABLE ( VALUES ( security_project_access_app[project_key] ), security_project_access_app[user_upn] = LOWER ( USERPRINCIPALNAME () ) )
+
+	tablePermission security_project_access_app = [user_upn] = LOWER ( USERPRINCIPALNAME () )
 
 	tablePermission app_user_profile_app = [user_upn] = LOWER ( USERPRINCIPALNAME () )
 
@@ -13,3 +13,7 @@ role 'Project access_app'
 	member 'iherrera@auxis.com'
 	member 'fcalderon2@auxis.com'
 	member 'isanlee@auxis.com'
+	member 'ygarcia@auxis.com'
+
+	annotation PBI_Id = 6e8a6debefaf4f8f97edbdcbdabbc053
+

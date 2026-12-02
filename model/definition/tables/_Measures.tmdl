@@ -1829,6 +1829,18 @@ table _Measures
 		displayFolder: _app\Projects
 		lineageTag: 0ac4509a-8def-4066-a9db-3420d7fa5ed7
 
+	/// ADDED 2026-12-02 (Fabric app, PM app Project History, build plan 6.19, open item #31): the project's last day with Synerion hours, whatever dates the page filters. Follows the project filter (unlike the global Last Synerion Date_app).
+	measure 'Project Last Hours Date_app' = CALCULATE ( MAX ( fact_profitability_metrics[transaction_date] ), REMOVEFILTERS ( dim_calendar ) )
+		formatString: yyyy-mm-dd
+		displayFolder: _app\Projects
+		lineageTag: c8ded9d1-af75-4ea0-97f3-58af6c84b1f8
+
+	/// ADDED 2026-12-02 (Fabric app, PM app Project History, build plan 6.19, open item #31): the project's last day with Actual revenue (all revenue types), whatever dates the page filters. Can be after today (Accounting dates some Actual lines in the future). Follows the project filter (unlike the global Last Revenue Date_app).
+	measure 'Project Last Billed Date_app' = CALCULATE ( MAX ( fact_revenue_metrics[transaction_date] ), KEEPFILTERS ( fact_revenue_metrics[scenario] = "Actual" ), REMOVEFILTERS ( dim_calendar ) )
+		formatString: yyyy-mm-dd
+		displayFolder: _app\Projects
+		lineageTag: c0219fc0-d421-4258-b146-22854f31386d
+
 	column Column
 		isHidden
 		formatString: 0

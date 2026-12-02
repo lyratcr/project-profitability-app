@@ -3,8 +3,9 @@ import { DEFAULT_PAGE, PAGES, pageHref, parseHash } from "./routes";
 
 // PM app (Ion, 2026-11-16): Project Health (Project Progress page) is the home page; Resource Utilization and Resource Allocation (2026-11-18) are placeholder tabs.
 describe("routes", () => {
-    it("has Project Progress as home page, then Allocation and Utilization tabs (Ion, 2026-11-19)", () => {
-        expect(PAGES.map((p) => p.path)).toEqual(["/projects", "/allocation", "/utilization"]);
+    it("has Project Progress as home page, then History (Ion, 2026-12-02), Allocation and Utilization tabs (Ion, 2026-11-19)", () => {
+        expect(PAGES.map((p) => p.path)).toEqual(["/projects", "/history", "/allocation", "/utilization"]);
+        expect(parseHash("#/history").page.id).toBe("history");
         expect(DEFAULT_PAGE.id).toBe("projects");
         expect(parseHash("#/utilization").page.id).toBe("utilization");
         expect(parseHash("#/allocation").page.id).toBe("allocation");
@@ -39,5 +40,13 @@ describe("routes", () => {
     it("gives Project Health the org, customer, project manager and project filters, no week (Ion, 2026-11-16)", () => {
         expect(DEFAULT_PAGE.filters).toEqual(["org", "customer", "pm", "project"]);
         expect(DEFAULT_PAGE.periodKinds).toEqual([]);
+    });
+
+    it("splits the projects by Project Ops status: active in Project Health, closed in Project History (#31)", () => {
+        const history = PAGES.find((p) => p.id === "history")!;
+        expect(DEFAULT_PAGE.projectStatus).toBe("Active");
+        expect(history.projectStatus).toBe("Closed");
+        expect(history.filters).toEqual(DEFAULT_PAGE.filters);
+        expect(PAGES.find((p) => p.id === "allocation")!.projectStatus).toBeUndefined();
     });
 });

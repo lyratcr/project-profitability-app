@@ -8,6 +8,7 @@ import paceWeeksQuery from "./projects-pace-weeks.dax?raw";
 import peopleWeeksQuery from "./projects-people-weeks.dax?raw";
 import billedThroughQuery from "./projects-billed-through.dax?raw";
 import budgetByProjectQuery from "./projects-budget-by-project.dax?raw";
+import historyQuery from "./projects-history.dax?raw";
 import paceByProjectQuery from "./projects-pace-by-project.dax?raw";
 import projectWeeksQuery from "./projects-project-weeks.dax?raw";
 import reconcilePeopleWeeksQuery from "./projects-reconcile-people-weeks.dax?raw";
@@ -394,4 +395,30 @@ export const projectsBudgetByProjectColumns = {
  */
 export function projectsBudgetByProject({ filters = [] }: ProjectsParams = {}) {
     return { connection: CONNECTION, query: applyFilters(budgetByProjectQuery, filters) } as const;
+}
+
+// ---------------------------------------------------------------- Project History (6.19, open item #31)
+
+export const projectsHistoryColumns = {
+    projectKey: "dim_project[project_key]",
+    projectName: "dim_project[project_name]",
+    customer: "dim_project[project_customer]",
+    pm: "dim_project[project_manager_name]",
+    statusReason: "dim_project[project_status_reason]",
+    finishDate: "dim_project[project_finish_date]",
+    planned: "[Planned]",
+    billed: "[Billed]",
+    leftToBill: "[LeftToBill]",
+    progress: "[Progress]",
+    hours: "[Hours]",
+    lastHours: "[LastHours]",
+    lastBilled: "[LastBilled]",
+} as const;
+
+/**
+ * How each closed project in scope ended: the budget card's measures, hours over the whole project, its last day with
+ * hours and with Actual revenue, PM, closing reason and planned finish. `filters` carry the project keys only.
+ */
+export function projectsHistory({ filters = [] }: ProjectsParams = {}) {
+    return { connection: CONNECTION, query: applyFilters(historyQuery, filters) } as const;
 }

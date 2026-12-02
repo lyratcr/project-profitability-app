@@ -17,6 +17,7 @@ export const optionColumns = {
     projectKey: "fact_profitability_metrics[project_key]",
     projectName: "[Project Name]",
     projectManager: "[Project Manager]",
+    projectStatus: "[Project Status]",
 } as const;
 
 const meta = (raw: string, name: string, displayName: string): ColumnMetadataMap => ({ [raw]: { name, displayName } });
@@ -54,6 +55,7 @@ export function projectOptions(org: OrgSelection = {}, customer?: string) {
             ...meta(optionColumns.projectKey, "ProjectKey", "Project key"),
             ...meta(optionColumns.projectName, "ProjectName", "Project"),
             ...meta(optionColumns.projectManager, "ProjectManager", "Project manager"),
+            ...meta(optionColumns.projectStatus, "ProjectStatus", "Project status"),
         },
     } as const;
 }

@@ -16,7 +16,9 @@ import {
     filterArgs,
     lastCompleteMonth,
     monthPeriod,
+    optionsForStatus,
     parsePeriod,
+    projectScope,
     periodChoices,
     readFilters,
     readOrg,
@@ -38,8 +40,8 @@ const options: FilterOptions = {
     countries: ["Colombia", "Costa Rica", "United States"],
     customers: ["\nNY Municipal Credit", "Access Corporation  "],
     projects: [
-        { key: "PAR-401-01", name: "PAR-401-01 Project", pm: null },
-        { key: "ZZZ-101-01", name: null, pm: null },
+        { key: "PAR-401-01", name: "PAR-401-01 Project", pm: null, status: "Active" },
+        { key: "ZZZ-101-01", name: null, pm: null, status: "Active" },
     ],
     pms: [],
 };
@@ -278,5 +280,44 @@ describe("describeMonthComparison", () => {
 
     it("describes other periods as the same days a month earlier", () => {
         expect(describeMonthComparison(parsePeriod("q:2026-Q3")!)).toBe("vs the same days one month earlier");
+    });
+});
+
+describe("project status per tab (open item #31, 6.19)", () => {
+    const today = day(2026, 12, 2);
+    const mixed: FilterOptions = {
+        org: [],
+        countries: [],
+        customers: [],
+        projects: [
+            { key: "KWP-401-01", name: "KWP", pm: "Ana", status: "Active" },
+            { key: "PEP-402-06", name: "PEP", pm: "Bessy", status: "Closed" },
+            { key: "GT-Securit", name: "GT", pm: "Ana", status: "Closed" },
+        ],
+        pms: ["Ana", "Bessy"],
+    };
+
+    it("keeps only the tab's projects and their PMs", () => {
+        const closed = optionsForStatus(mixed, "Closed");
+        expect(closed.projects.map((p) => p.key)).toEqual(["PEP-402-06", "GT-Securit"]);
+        expect(closed.pms).toEqual(["Ana", "Bessy"]);
+        const active = optionsForStatus(mixed, "Active");
+        expect(active.projects.map((p) => p.key)).toEqual(["KWP-401-01"]);
+        expect(active.pms).toEqual(["Ana"]);
+        expect(optionsForStatus(mixed, undefined)).toBe(mixed);
+    });
+
+    it("sends the whole tab list when nothing narrows it, so the other status never reaches a query", () => {
+        const closed = optionsForStatus(mixed, "Closed");
+        const state = readFilters(new URLSearchParams(), today, closed);
+        expect(projectScope(state, closed)).toBeNull();
+        expect(projectScope(state, closed, true)).toEqual(["PEP-402-06", "GT-Securit"]);
+        expect(projectScope({ ...state, pm: "Bessy" }, closed, true)).toEqual(["PEP-402-06"]);
+    });
+
+    it("drops a project of the other tab from the URL", () => {
+        const active = optionsForStatus(mixed, "Active");
+        expect(readFilters(new URLSearchParams({ project: "PEP-402-06" }), today, active).project).toBeUndefined();
+        expect(readFilters(new URLSearchParams({ project: "KWP-401-01" }), today, active).project).toBe("KWP-401-01");
     });
 });
