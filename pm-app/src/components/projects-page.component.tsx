@@ -72,6 +72,19 @@ interface ProjectsPageProps {
     /** Changes the filters (act 4 opens a project). */
     onFiltersChange?: (next: FilterState) => void;
     now?: Date;
+    /**
+     * One closed project, from Project History (Ion, 2026-12-02, 6.19): the page reads as its final result. Windows end at
+     * the project's last activity instead of today; the Monday banner, last week / this week and act 4 (what comes next)
+     * are left out; `summary` (how it ended) takes the place of the week table and `banner` sits on top.
+     */
+    closed?: ClosedProjectView;
+}
+
+export interface ClosedProjectView {
+    /** Last day with hours, or with Actual revenue (display date; windows end there). */
+    asOf: Date;
+    banner: ReactNode;
+    summary: ReactNode;
 }
 
 const PEOPLE_TABLE_ID = "who-logged-time";
@@ -122,10 +135,14 @@ const WEEK_ROWS = [
  * dim_project fails until open item #1 is fixed. Not released until #1 and #2 (daily Synerion loads with
  * unapproved time) are closed.
  */
-export function ProjectsPage({ page, filters, options, params, onFiltersChange, now = new Date() }: ProjectsPageProps): ReactElement {
+export function ProjectsPage({ page, filters, options, params, onFiltersChange, now: today = new Date(), closed }: ProjectsPageProps): ReactElement {
+    // A closed project reads as of its last activity (6.19): its weekly trend and months end there, not today.
+    const now = closed?.asOf ?? today;
     // Aggregated view (Ion, 2026-11-16): one project, or every project the org / customer / PM filters leave (or every
     // project the viewer may see). Wait for the project list, so an unvalidated project never reaches a query.
-    const scope = useMemo(() => (options ? projectScope(filters, options) : null), [filters, options]);
+    // A tab limited to one Project Ops status (#31) always sends its project list, so closed projects stay out of Project Health.
+    const wholeList = page.projectStatus !== undefined;
+    const scope = useMemo(() => (options ? projectScope(filters, options, wholeList) : null), [filters, options, wholeList]);
     const single = filters.project !== undefined;
     const emptyScope = scope !== null && scope.length === 0;
     const ready = options !== null && !emptyScope;
@@ -210,9 +227,10 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
     const run = (q: { connection: string; query: string }) => ({ connection: q.connection, query: ready ? q.query : "" });
     // Queries only one view needs stay idle in the other.
     const runIf = (when: boolean, q: { connection: string; query: string }) => run(when ? q : { ...q, query: "" });
+    const open = closed === undefined;
     const kpiResult = useSemanticModelQuery(run(model.kpis));
-    const lastWeekResult = useSemanticModelQuery(run(model.lastWeekQuery));
-    const thisWeekResult = useSemanticModelQuery(run(model.thisWeekQuery));
+    const lastWeekResult = useSemanticModelQuery(runIf(open, model.lastWeekQuery));
+    const thisWeekResult = useSemanticModelQuery(runIf(open, model.thisWeekQuery));
     const budgetByProjectResult = useSemanticModelQuery(runIf(!single && projectCount !== 1, model.budgetByProject));
     const trendResult = useSemanticModelQuery(run(model.weekly));
     const trendMonthsResult = useSemanticModelQuery(run(model.trendMonths));
@@ -224,14 +242,14 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
     const reconcileProjectsResult = useSemanticModelQuery(runIf(!single, model.reconcileProjects));
     const projectWeeksResult = useSemanticModelQuery(run(model.projectWeeks));
     const revenueResult = useSemanticModelQuery(run(model.revenue));
-    const paceResult = useSemanticModelQuery(runIf(single, model.pace));
-    const paceWeeksResult = useSemanticModelQuery(runIf(single, model.paceWeeks));
-    const paceByProjectResult = useSemanticModelQuery(runIf(!single, model.paceByProject));
+    const paceResult = useSemanticModelQuery(runIf(open && single, model.pace));
+    const paceWeeksResult = useSemanticModelQuery(runIf(open && single, model.paceWeeks));
+    const paceByProjectResult = useSemanticModelQuery(runIf(open && !single, model.paceByProject));
     const revenueProjectionResult = useSemanticModelQuery(run(model.revenueProjection));
     // People detail only with one project (as the people matrix): the aggregated view shows no names.
     const revenueByPersonResult = useSemanticModelQuery(runIf(single, model.revenueByPerson));
     const revenueUnassignedResult = useSemanticModelQuery(runIf(single, model.revenueUnassigned));
-    const revenueProjectionWeeksResult = useSemanticModelQuery(run(model.revenueProjectionWeeks));
+    const revenueProjectionWeeksResult = useSemanticModelQuery(runIf(open, model.revenueProjectionWeeks));
     // Matrix source (Ion, 2026-11-16): weeks up to the last day billed in Project Ops show Project Ops hours.
     const billedThroughData = useSemanticModelQuery(run(projectsBilledThrough())).data;
     const billedThrough = billedThroughData?.status === "success" ? parseModelDate(cell(billedThroughData.table, BILLED_THROUGH_COLUMN)) : null;
@@ -254,7 +272,9 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                 ]}
             />
 
-            {model.review.active && (
+            {closed?.banner}
+
+            {open && model.review.active && (
                 <div role="status" className="ax-liquid-pane flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-warning-surface px-4 py-3 text-300 text-warning">
                     <span>
                         Review last week&apos;s hours ({dayFormat.format(model.review.week.start)} – {dayFormat.format(model.review.week.weekEnd)}). Synerion approval
@@ -277,16 +297,23 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
             ) : (
                 <>
                     {/* Project Health tells a story in four acts (Ion, 2026-11-16): today, how we got here, in money, what comes next. */}
-                    <StoryAct step={1} title="Today" question={single || projectCount === 1 ? "How is the project right now?" : `How are the ${projectsLabel} right now?`}>
+                    <StoryAct
+                        step={1}
+                        title={open ? "Today" : "How it ended"}
+                        question={!open ? "What was billed against the SOW, and when did the work stop?" : single || projectCount === 1 ? "How is the project right now?" : `How are the ${projectsLabel} right now?`}
+                    >
                         {/* Row 1, the two things the PMs read first (Ion, 2026-11-13): the project budget (with the plan end date at its
                             foot) and last week / this week vs plan, half the width each. Forecast is left out: it's manual and not in the model. */}
                         <div className="grid grid-cols-1 gap-grid lg:grid-cols-2">
                             <QueryStates result={kpiResult} shape="kpi" title="Project budget" emptyMessage="This project has no plan or revenue in the model.">
                                 {(table) => {
                                     const planEnd = parseModelDate(cell(table, projectsKpiColumns.planEnd));
-                                    return <ProjectBudget table={table} planEnd={planEnd} status={planEnd && single ? planEndStatus(planEnd, model.at) : null} projects={single ? null : projectCount} />;
+                                    return <ProjectBudget table={table} planEnd={planEnd} status={open && planEnd && single ? planEndStatus(planEnd, model.at) : null} projects={single ? null : projectCount} />;
                                 }}
                             </QueryStates>
+                            {closed ? (
+                                closed.summary
+                            ) : (
                             <AxCard className="h-full" title="Last week and this week vs plan" subtitle="Hours in Synerion; plan from the Backlog scenario">
                                 <WeekVsPlan last={{ week: model.last, result: lastWeekResult }} current={{ week: model.current, result: thisWeekResult }} />
                                 <p className="caption m-0 mt-3 text-muted-foreground">
@@ -294,6 +321,7 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                                     1st. &quot;Hours not yet in Project Ops&quot; are logged in Synerion but not integrated yet.
                                 </p>
                             </AxCard>
+                            )}
                         </div>
                         {/* Several projects (PM feedback, 2026-11-20): the same budget per project, the ones over the SOW first. */}
                         {!single && projectCount !== 1 && (
@@ -304,7 +332,7 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                     <StoryAct step={2} title="How we got here" question="The shape of the last weeks first, then who drove it">
                         <AxCard
                             title="Weekly hours vs budget"
-                            subtitle={`Up to ${PROJECT_TREND_WEEKS} weeks · ${weekSpan({ ...model.current, start: model.trend.start })} · weeks with hours or budget · the last one is this week, to date`}
+                            subtitle={`Up to ${PROJECT_TREND_WEEKS} weeks · ${weekSpan({ ...model.current, start: model.trend.start })} · weeks with hours or budget · ${open ? "the last one is this week, to date" : "ending at the project's last activity"}`}
                             aside={<TrendLegend />}
                         >
                             <QueryStates result={trendResult} shape="chart" title="Weekly hours vs budget">
@@ -340,7 +368,7 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                                 title={single ? "Project Ops vs budget (Backlog) by person" : "Project Ops vs budget (Backlog) by project"}
                                 subtitle={
                                     single
-                                        ? "Every week from the project's first, Sunday to Saturday · scroll sideways for earlier weeks · the highlighted column is last week"
+                                        ? `Every week from the project's first, Sunday to Saturday · scroll sideways for earlier weeks · ${open ? "the highlighted column is last week" : "up to the project's last activity"}`
                                         : `Last ${AGGREGATE_MATRIX_WEEKS} weeks, Sunday to Saturday · scroll sideways for earlier weeks · pick a project to see it by person`
                                 }
                                 aside={<MatrixLegend billedThrough={billedThrough} />}
@@ -486,6 +514,7 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                         </div>
                     </StoryAct>
 
+                    {open && (
                     <StoryAct
                         step={4}
                         title="What comes next"
@@ -499,6 +528,7 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                             <ProjectsByPace result={paceByProjectResult} onPick={(key) => onFiltersChange?.({ ...filters, project: key })} />
                         )}
                     </StoryAct>
+                    )}
                 </>
             )}
         </section>
@@ -849,22 +879,25 @@ function DivergingVariance({ value, max }: { value: number; max: number }): Reac
  */
 function ProjectBudget({ table, planEnd, status, projects }: { table: QueryTable; planEnd: Date | null; status: PlanEndStatus | null; projects: number | null }): ReactElement {
     const c = projectsKpiColumns;
-    const progress = numberCell(table, c.progress);
+    // No SOW in the model (closed projects often lose their Backlog): the model's shares read 0%, so show none (6.19).
+    const noSow = numberCell(table, c.planned) === null;
+    const progress = noSow ? null : numberCell(table, c.progress);
     const money = (raw: string) => {
         const v = numberCell(table, raw);
         return v === null ? "—" : String(formatValue(v, PROJECTS_FORMATS.money));
     };
     const percent = (raw: string) => {
-        const v = numberCell(table, raw);
+        const v = noSow && raw !== c.billed ? null : numberCell(table, raw);
         return v === null ? "—" : String(formatValue(v, PROJECTS_FORMATS.percent));
     };
     const rows = [
         { label: "SOW", note: "Backlog, whole plan", value: money(c.planned) },
         { label: "Actual", note: "Billed to date", value: money(c.billed) },
         // Red over the SOW, green with SOW left, as the app's variance pills (Ion, 2026-11-21); the sign or the % carries it too.
-        { label: "Variance", note: "Left to bill", value: money(c.leftToBill), tone: budgetTone("left", numberCell(table, c.leftToBill)) },
+        // Without a SOW the model's left-to-bill is minus the billed amount, which would read as over the SOW: show none.
+        { label: "Variance", note: "Left to bill", value: noSow ? "—" : money(c.leftToBill), tone: noSow ? null : budgetTone("left", numberCell(table, c.leftToBill)) },
         { label: "% Actual", note: "Actual ÷ SOW", value: percent(c.progress), tone: budgetTone("progress", progress) },
-        { label: "% Variance", note: "Variance ÷ SOW", value: percent(c.leftToBillPct), tone: budgetTone("leftPct", numberCell(table, c.leftToBillPct)) },
+        { label: "% Variance", note: "Variance ÷ SOW", value: percent(c.leftToBillPct), tone: noSow ? null : budgetTone("leftPct", numberCell(table, c.leftToBillPct)) },
     ];
     // Billed over the SOW (Ion, 2026-11-16): the bar's scale stretches to the model's % Actual, a mark shows 100% of the
     // SOW, gold runs to it and the excess is a red striped segment. Widths only scale the model's value for display.

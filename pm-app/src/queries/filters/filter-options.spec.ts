@@ -12,11 +12,13 @@ describe("filter option query factories", () => {
         }
     });
 
-    it("read dim_project only for the project's PM (open item #1 is closed)", () => {
+    it("read dim_project only for the project's PM and status (open item #1 is closed; #31)", () => {
         for (const f of factories) {
             const code = f.query.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
-            for (const use of code.match(/dim_project\[[a-z_]+\]/g) ?? []) expect(["dim_project[project_manager_name]", "dim_project[project_key]"]).toContain(use);
+            for (const use of code.match(/dim_project\[[a-z_]+\]/g) ?? [])
+                expect(["dim_project[project_manager_name]", "dim_project[project_status]", "dim_project[project_key]"]).toContain(use);
         }
+        expect(projectOptions().query).toContain("MAX ( dim_project[project_status] )");
     });
 
     it("list only the orgs of the viewer's projects, by project org (Ion, 2026-11-17)", () => {

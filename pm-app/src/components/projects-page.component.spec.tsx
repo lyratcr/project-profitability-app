@@ -26,7 +26,7 @@ vi.mock("./trend-chart.component", () => ({ TrendChart: () => <div data-testid="
 vi.mock("./report-table.component", () => ({ ReportTable: () => <div data-testid="table" /> }));
 
 const page = PAGES.find((p) => p.id === "projects")!;
-const options: FilterOptions = { org: [], countries: [], customers: [], projects: [{ key: "UIP-101-01", name: "UIP-101-01_Managed Team RPA", pm: null }], pms: [] };
+const options: FilterOptions = { org: [], countries: [], customers: [], projects: [{ key: "UIP-101-01", name: "UIP-101-01_Managed Team RPA", pm: null, status: "Active" as const }], pms: [] };
 
 function state(now: Date, project?: string): FilterState {
     return { period: monthPeriod(2026, 10), week: defaultWeek(now), org: {}, project };
@@ -40,13 +40,14 @@ describe("ProjectsPage", () => {
         expect(hook.calls.every((q) => q === "")).toBe(true);
     });
 
-    it("with no project picked, covers every visible project: no project filter, the project matrix and projects by pace (Ion, 2026-11-16)", () => {
+    it("with no project picked, covers every project of the tab: its list as the project filter, the project matrix and projects by pace (Ion, 2026-11-16; #31)", () => {
         hook.calls = [];
         const now = new Date(2026, 10, 4, 10);
         render(<ProjectsPage page={page} filters={state(now)} options={options} params={new URLSearchParams()} now={now} />);
         const run = hook.calls.filter((q) => q !== "");
         expect(run.length).toBeGreaterThan(0);
-        expect(run.some((q) => /TREATAS \( \{[^}]*\}, fact_\w+\[project_key\] \)/.test(q))).toBe(false);
+        // Project Health sends its active projects, so a closed project never reaches its queries (useGlobalFilters drops them from the options).
+        expect(run.some((q) => q.includes('TREATAS ( { "UIP-101-01" }, fact_profitability_metrics[project_key] )'))).toBe(true);
         // Line-ending agnostic: on Windows the checkout turns the .dax files into CRLF.
         expect(run.some((q) => /SUMMARIZECOLUMNS \(\s*dim_project\[project_key\],\s*dim_project\[project_name\],\s*ROLLUPADDISSUBTOTAL/.test(q))).toBe(true);
         expect(run.some((q) => q.includes("dim_project[project_manager_name],"))).toBe(true);
@@ -58,7 +59,7 @@ describe("ProjectsPage", () => {
     it("narrows to the PM's projects when a PM is picked", () => {
         hook.calls = [];
         const now = new Date(2026, 10, 4, 10);
-        const withPm = { ...options, projects: [{ key: "UIP-101-01", name: "UIP", pm: "Ana" }, { key: "ALK-401-01", name: "ALK", pm: "Bessy" }], pms: ["Ana", "Bessy"] };
+        const withPm = { ...options, projects: [{ key: "UIP-101-01", name: "UIP", pm: "Ana", status: "Active" as const }, { key: "ALK-401-01", name: "ALK", pm: "Bessy", status: "Active" as const }], pms: ["Ana", "Bessy"] };
         render(<ProjectsPage page={page} filters={{ ...state(now), pm: "Bessy" }} options={withPm} params={new URLSearchParams()} now={now} />);
         const run = hook.calls.filter((q) => q !== "");
         expect(run.every((q) => !q.includes('"UIP-101-01"'))).toBe(true);
@@ -90,5 +91,31 @@ describe("ProjectsPage", () => {
         expect(within(row("People who logged time")).getAllByRole("cell")[0].textContent).toBe("9");
         expect(within(table).getByText("Oct 25 – Oct 31, 2026")).toBeTruthy();
         expect(within(table).getByText("Sun, Nov 1 – Fri, Nov 6, to date")).toBeTruthy();
+    });
+
+    it("reads a closed project as its final result: as of its last activity, no Monday banner, no week table, no act 4 (6.19)", () => {
+        hook.calls = [];
+        const monday = new Date(2026, 10, 2, 9);
+        render(
+            <ProjectsPage
+                page={PAGES.find((p) => p.id === "history")!}
+                filters={state(monday, "UIP-101-01")}
+                options={{ ...options, projects: [{ ...options.projects[0], status: "Closed" as const }] }}
+                params={new URLSearchParams()}
+                now={monday}
+                closed={{ asOf: new Date(2025, 0, 17), banner: <p>Closed banner</p>, summary: <p>Whole project summary</p> }}
+            />,
+        );
+        expect(screen.getByText("Closed banner")).toBeTruthy();
+        expect(screen.getByText("Whole project summary")).toBeTruthy();
+        expect(screen.queryByText(/Review last week's hours/)).toBeNull();
+        expect(screen.queryByRole("table", { name: "Last week and this week vs plan" })).toBeNull();
+        expect(screen.queryByText("What comes next")).toBeNull();
+        expect(screen.getByText("How it ended")).toBeTruthy();
+        const run = hook.calls.filter((q) => q !== "");
+        // No week-vs-plan and no pace queries; the windows end at the last activity (January 2025), not today.
+        expect(run.some((q) => q.includes('"NotYetBilled"'))).toBe(false);
+        expect(run.some((q) => q.includes("DATE ( 2025, 1,"))).toBe(true);
+        expect(run.some((q) => q.includes("DATE ( 2026, 11,"))).toBe(false);
     });
 });

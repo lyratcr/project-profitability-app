@@ -15,7 +15,7 @@ const options: FilterOptions = {
     ],
     countries: ["Colombia", "Costa Rica", "United States"],
     customers: ["Access Corporation  "],
-    projects: [{ key: "PAR-401-01", name: "PAR-401-01 Project", pm: null }],
+    projects: [{ key: "PAR-401-01", name: "PAR-401-01 Project", pm: null, status: "Active" }],
     pms: [],
 };
 const page = testPage;

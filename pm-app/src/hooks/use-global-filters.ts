@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useFilterOptions } from "@/hooks/use-filter-options";
-import { coercePeriod, readFilters, writeFilters, type FilterOptions, type FilterState } from "@/lib/filters";
+import { coercePeriod, optionsForStatus, readFilters, writeFilters, type FilterOptions, type FilterState } from "@/lib/filters";
 import { pageHref, type Route } from "@/lib/routes";
 
 export interface GlobalFilters {
@@ -19,11 +19,15 @@ export function useGlobalFilters(route: Route, now: Date = new Date()): GlobalFi
     // Local date and hour: the Monday review window ends on Tuesday morning (lib/weeks.ts).
     const nowKey = [now.getFullYear(), now.getMonth(), now.getDate(), now.getHours()].join("-");
     const paramsKey = route.params.toString();
-    const { options, isLoading, error, customersLoading, projectsLoading } = useFilterOptions(
+    const { options: loaded, isLoading, error, customersLoading, projectsLoading } = useFilterOptions(
         route.params,
         route.page.filters.includes("org"),
         route.page.filters.includes("customer"),
     );
+    // Each tab sees only its projects (#31): Project Health the active ones, Project History the closed ones, so the
+    // project and PM lists, the "All projects (N)" count and URL validation all follow the tab.
+    const status = route.page.projectStatus;
+    const options = useMemo(() => (loaded ? optionsForStatus(loaded, status) : null), [loaded, status]);
 
     const kinds = route.page.periodKinds;
     const state = useMemo(() => {

@@ -143,6 +143,19 @@ export interface ProjectOption {
     key: string;
     name: string | null;
     pm: string | null;
+    /** Project Ops status (`dim_project[project_status]`, #31); a key the dimension doesn't know reads as Active. */
+    status: "Active" | "Closed";
+}
+
+/**
+ * The option lists of one tab (open item #31, Ion 2026-12-02): only the projects with that Project Ops status, and only
+ * the PMs of those projects. Without a status (pages that don't use the project list) the options stay as loaded.
+ */
+export function optionsForStatus(options: FilterOptions, status: ProjectOption["status"] | undefined): FilterOptions {
+    if (status === undefined) return options;
+    const projects = options.projects.filter((p) => p.status === status);
+    const pms = [...new Set(projects.map((p) => p.pm).filter((pm): pm is string => pm !== null))].sort((a, b) => a.localeCompare(b));
+    return { ...options, projects, pms };
 }
 
 const PARAM = { period: "period", week: "week", l1: "l1", l2: "l2", l3: "l3", country: "country", customer: "customer", pm: "pm", project: "project" } as const;
@@ -253,12 +266,14 @@ export function projectsOf(options: FilterOptions, pm: string | undefined): Read
  * The projects a PM app page covers (Ion, 2026-11-16, aggregated view): the picked project; else, when an org,
  * customer or PM is picked, every project left in the list; else null, meaning every project the viewer may see
  * (row-level security limits it). The org, customer and PM only choose the projects: the measures then filter by
- * project, so every number uses the project's own org.
+ * project, so every number uses the project's own org. With `wholeList` (a tab limited to one Project Ops status,
+ * #31) the last case is the whole list too, so the closed projects stay out of Project Health and the active ones
+ * out of Project History.
  */
-export function projectScope(state: FilterState, options: FilterOptions): string[] | null {
+export function projectScope(state: FilterState, options: FilterOptions, wholeList = false): string[] | null {
     if (state.project !== undefined) return [state.project];
     const narrowed = state.org.l1 !== undefined || state.customer !== undefined || state.pm !== undefined;
-    return narrowed ? projectsOf(options, state.pm).map((p) => p.key) : null;
+    return narrowed || wholeList ? projectsOf(options, state.pm).map((p) => p.key) : null;
 }
 
 /** SUMMARIZECOLUMNS filter arguments for a project scope (none for null: every visible project). */
