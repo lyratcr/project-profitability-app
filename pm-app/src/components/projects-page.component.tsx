@@ -540,7 +540,7 @@ const EMPTY_TABLE: QueryTable = { columns: [], rows: [] } as unknown as QueryTab
 /** Legend for the Project Ops vs Synerion matrix: what a cell shows; any difference is amber, a match is neutral. */
 function ReconcileLegend(): ReactElement {
     return (
-        <div className="flex shrink-0 flex-col items-start gap-1 text-200 text-muted-foreground sm:items-end">
+        <div className="flex min-w-0 flex-col items-start gap-1 text-200 text-muted-foreground sm:shrink-0 sm:items-end">
             <span>
                 Each cell: <strong className="font-semibold text-[var(--ink)]">Project Ops</strong> · of Synerion · difference
             </span>
@@ -735,7 +735,8 @@ function WeekVsPlan({ last, current }: { last: WeekColumn; current: WeekColumn }
 /** Legend for the weekly trend and its variance panel. Keys carry the colour; text stays in ink. */
 function TrendLegend(): ReactElement {
     return (
-        <ul className="m-0 flex shrink-0 list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-200 text-muted-foreground" aria-label="Legend">
+        // Phones (2026-12-02 release check): the legend shrinks and wraps instead of widening the page past 390 px.
+        <ul className="m-0 flex min-w-0 list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-200 text-muted-foreground sm:shrink-0" aria-label="Legend">
             <li className="flex items-center gap-2">
                 <span aria-hidden="true" className="inline-block h-3 w-2.5 rounded-t-[3px] bg-[image:var(--gradient-gold)] opacity-70" />
                 Synerion hours
@@ -970,7 +971,7 @@ function ProjectBudget({ table, planEnd, status, projects }: { table: QueryTable
  */
 function MatrixLegend({ billedThrough }: { billedThrough: Date | null }): ReactElement {
     return (
-        <div className="flex shrink-0 flex-col items-start gap-1 text-200 text-muted-foreground sm:items-end">
+        <div className="flex min-w-0 flex-col items-start gap-1 text-200 text-muted-foreground sm:shrink-0 sm:items-end">
             {billedThrough && (
                 <span>
                     Through {dateFormat.format(billedThrough)}: hours <strong className="font-semibold text-[var(--ink)]">billed in Project Ops</strong> · later weeks: Synerion

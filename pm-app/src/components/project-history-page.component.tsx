@@ -122,7 +122,10 @@ function Kpi({ label, value, note }: { label: string; value: ReactElement | stri
         // Everything centred in the card (Ion, 2026-12-02).
         <div className="ax-card text-center">
             <div className="ax-kpi-label">{label}</div>
-            <div className="ax-kpi-value">{value}</div>
+            {/* Two cards a row on phones: the value shrinks with the screen so "$4,271,383" stays inside the card. */}
+            <div className="ax-kpi-value" style={{ fontSize: "clamp(20px, 6vw, 30px)" }}>
+                {value}
+            </div>
             <div className="ax-kpi-foot justify-center">{note}</div>
         </div>
     );
