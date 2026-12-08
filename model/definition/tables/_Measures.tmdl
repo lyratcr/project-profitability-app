@@ -1841,6 +1841,27 @@ table _Measures
 		displayFolder: _app\Projects
 		lineageTag: c0219fc0-d421-4258-b146-22854f31386d
 
+	/// ADDED 2026-12-08 (Fabric app): Plan (Backlog) hours of the T&M lines only, the same lines Billed Hours by Person_app counts in Project Ops. Fixed Fee plan quantities are not Synerion hours (#26/#27) and land on the 1st of the month. P6 Weekly hours vs budget line and tooltip variance.
+	measure 'Planned Hours T&M_app' = CALCULATE ( [Planned Hours_app], KEEPFILTERS ( fact_revenue_metrics[revenue_type] = "T&M" ) )
+		formatString: #,0
+		displayFolder: _app\Hours
+		lineageTag: 6f859407-5a3c-4dbd-b566-108d7e41b8c6
+
+	/// ADDED 2026-12-08 (Fabric app): Synerion hours of projects with a Fixed Fee plan (any Backlog Fixed Fee row, as in Hours Budget_app and Matrix Hours_app). These hours have no weekly hour budget. P6 Weekly hours vs budget, the light part of the Synerion bar.
+	measure 'Synerion Hours Fixed Fee_app' =
+			VAR _fixedFee =
+			    CALCULATETABLE (
+			        VALUES ( fact_revenue_metrics[project_key] ),
+			        REMOVEFILTERS ( dim_calendar ),
+			        fact_revenue_metrics[scenario] = "Backlog",
+			        fact_revenue_metrics[revenue_type] = "Fixed Fee"
+			    )
+			RETURN
+			    CALCULATE ( [Synerion Hours_app], KEEPFILTERS ( TREATAS ( _fixedFee, fact_profitability_metrics[project_key] ) ) )
+		formatString: #,0
+		displayFolder: _app\Hours
+		lineageTag: b8412e69-7a7b-433d-ae72-d1d66298c75a
+
 	column Column
 		isHidden
 		formatString: 0
