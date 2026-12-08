@@ -125,7 +125,9 @@ function weeklySpec(glass?: GlassBarColors, { plan = true, weeks = PROJECT_TREND
         sort: null,
         title: null,
         scale: { paddingInner: X_PADDING_INNER, paddingOuter: X_PADDING_OUTER + Math.max(0, PROJECT_TREND_WEEKS - weeks) / 2 },
-        axis: { labelAngle: 0, ticks: false, domain: false, labelPadding: 8 },
+        // Phones (2026-12-08 release check): full labels, every other one when they would touch, never cut to "…" (the
+        // page turns off VegaVisual's dynamic label limit, TREND_CAPABILITIES).
+        axis: { labelAngle: 0, ticks: false, domain: false, labelPadding: 8, labelOverlap: "parity" },
     };
     // Synerion left, Project Ops right, a thin gap between them.
     const pair = (group: Pair) => ({
