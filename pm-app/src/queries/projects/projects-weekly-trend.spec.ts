@@ -1,42 +1,73 @@
 import { describe, expect, it } from "vitest";
-import { projectsWeeklyTrend } from "./projects-weekly-trend";
-import { projectsWeeklyVariance } from "./projects-weekly-variance";
+import type { QueryTable } from "@microsoft/rayfin-connector-fabric-semanticmodel";
+import { hasTrendPlan, projectsTrendColumns, projectsWeeklyTrend } from "./projects-weekly-trend";
 
 const glass = { light: "#ffd866", base: "#ffcb05", deep: "#fab434", plan: "#272425", billed: "#14b1e7", muted: "#5a5558", ring: "#ffffff", positive: "#729b78", negative: "#9e2b2b" };
 
-describe("projectsWeeklyTrend", () => {
-    it("returns the three scenarios: Synerion, Backlog budget and Project Ops billed hours (Ion, 2026-11-16)", () => {
+type Layer = {
+    mark: { type: string; color?: string; opacity?: number; interpolate?: string; strokeDash?: number[]; stroke?: string; fillOpacity?: number };
+    transform?: { filter?: string; calculate?: string; as?: string }[];
+    encoding: { y: { field: string }; xOffset?: { field: string }; tooltip?: { field: string; title: string }[] };
+};
+const layers = (spec: unknown) => (spec as { layer: Layer[] }).layer;
+const code = (q: string) => q.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+
+describe("projectsWeeklyTrend (option A, Ion, 2026-12-08)", () => {
+    it("compares like with like: Synerion split by Fixed Fee, the T&M plan as the budget, T&M billed in Project Ops", () => {
+        const q = code(projectsWeeklyTrend({ glass }).query);
+        expect(q).toContain("[Synerion Hours Fixed Fee_app]");
+        expect(q).toContain("[Planned Hours T&M_app]");
+        expect(q).toContain('"Billed", [Billed Hours by Person_app]');
+        // The Fixed Fee plan (1st of the month) no longer reaches the line or the variance.
+        expect(q).not.toContain("[Planned Hours_app]");
+    });
+
+    it("keeps the variance to weeks the integration has posted, against the T&M plan", () => {
+        const q = projectsWeeklyTrend({ glass }).query;
+        expect(q).toContain("VAR _plan = [Planned Hours T&M_app]");
+        expect(q).toMatch(/MAX \( dim_calendar\[start_of_week_sun\] \) <= _cutoff/);
+    });
+
+    it("draws Synerion and Project Ops as paired bars and the budget as a smooth dashed line", () => {
+        const ls = layers(projectsWeeklyTrend({ glass }).vegaLiteSpec);
+        const bars = ls.filter((l) => l.mark.type === "bar");
+        expect(bars.map((l) => l.encoding.y.field)).toEqual(["Hours", "HoursOther", "Billed", "HoursOther"]);
+        expect(bars.every((l) => l.encoding.xOffset?.field === "Pair")).toBe(true);
+        // Fixed Fee part: a ghost of the same gold.
+        expect(bars[0].mark.color).toBe("#ffcb05");
+        expect(bars[0].mark.fillOpacity).toBeLessThan(0.5);
+        expect(bars[2].mark.color).toBe("#14b1e7");
+        // A week not posted yet: a dashed outline, no fill.
+        expect(bars[3].mark.fillOpacity).toBe(0);
+        expect(bars[3].mark.strokeDash).toEqual([3, 3]);
+        expect(bars[3].transform?.some((t) => t.filter?.includes("datum.Posted === 0"))).toBe(true);
+        const line = ls.find((l) => l.mark.type === "line");
+        expect(line?.encoding.y.field).toBe("PlannedHours");
+        expect(line?.mark.interpolate).toBe("monotone");
+        expect(line?.mark.strokeDash).toEqual([6, 4]);
+    });
+
+    it("puts Project Ops vs Backlog in the tooltip, in words when there is no number", () => {
+        const spec = projectsWeeklyTrend({ glass }).vegaLiteSpec as unknown as { transform: { calculate: string; as: string }[] };
+        const variance = spec.transform.find((t) => t.as === "VarianceText")?.calculate ?? "";
+        expect(variance).toContain("not posted yet");
+        expect(variance).toContain("no T&M budget");
+        const tip = layers(spec)[0].encoding.tooltip?.map((t) => t.title);
+        expect(tip).toEqual(["Week starting", "Synerion", "· of which Fixed Fee", "Project Ops", "Backlog (T&M)", "Project Ops vs Backlog"]);
+    });
+
+    it("drops the budget line when the selection has no T&M plan, and keeps a full chart's week width with fewer weeks", () => {
         const q = projectsWeeklyTrend({ glass });
-        expect(q.query).toContain('"Billed", [Billed Hours by Person_app]');
-        expect(q.query).toContain("[Planned Hours_app]");
-        expect(q.query).toContain("[Synerion Hours_app]");
-    });
-
-    it("draws Project Ops as a solid blue line (what happened) and the budget dashed (a plan), on the shared hours axis", () => {
-        const spec = projectsWeeklyTrend({ glass }).vegaLiteSpec as unknown as { layer: { layer: { mark: { color?: string; strokeDash?: number[] }; encoding: { y: { field: string } } }[] }[] };
-        const lines = spec.layer[1].layer;
-        expect(lines.map((l) => l.encoding.y.field)).toEqual(["PlannedHours", "Billed"]);
-        expect(lines[1].mark.color).toBe("#14b1e7");
-        expect(lines[1].mark.strokeDash).toBeUndefined();
-        expect(lines[0].mark.strokeDash).toEqual([6, 4]);
-    });
-});
-
-describe("projectsWeeklyVariance (Ion, 2026-11-18)", () => {
-    it("compares Project Ops (Actual) with the Backlog, only in weeks the integration has posted", () => {
-        const q = projectsWeeklyVariance({ glass });
-        expect(q.query).toContain("VAR _billed = [Billed Hours by Person_app]");
-        expect(q.query).toContain("VAR _plan = [Planned Hours_app]");
-        expect(q.query).toMatch(/MAX \( dim_calendar\[start_of_week_sun\] \) <= _cutoff/);
-        expect(q.query).toContain('"Posted"');
-        expect(q.query).not.toContain("[Hours vs Plan Variance %_app]");
-    });
-
-    it("draws above the Backlog green and below it red, and says 'not posted' for a week not in Project Ops yet", () => {
-        const spec = projectsWeeklyVariance({ glass }).vegaLiteSpec as unknown as { layer: { encoding: { color?: { condition: { test: string; value: string }; value: string } }; transform?: { calculate?: string }[] }[] };
-        const color = spec.layer[2].encoding.color;
-        expect(color?.condition).toEqual({ test: "datum.Variance < 0", value: "#9e2b2b" });
-        expect(color?.value).toBe("#729b78");
-        expect(JSON.stringify(spec.layer.at(-1)?.transform)).toContain("not posted");
+        const table = (plan: (number | null)[]) => ({ columns: [{ name: projectsTrendColumns.plannedHours }], rows: plan.map((p) => [p]) }) as unknown as QueryTable;
+        expect(hasTrendPlan(table([0, 0, null]))).toBe(false);
+        expect(hasTrendPlan(table([0, 51, 0]))).toBe(true);
+        expect(layers(q.specFor(table([0, 0, null]))).some((l) => l.mark.type === "line")).toBe(false);
+        const three = layers(q.specFor(table([10, 0, 5])));
+        expect(three.some((l) => l.mark.type === "line")).toBe(true);
+        const outer = (ls: Layer[]) => (ls[0].encoding as unknown as { x: { scale: { paddingOuter: number } } }).x.scale.paddingOuter;
+        expect(outer(three)).toBeCloseTo(0.16 + 4.5);
+        expect(outer(layers(q.vegaLiteSpec))).toBeCloseTo(0.16);
+        // Cached: the same result shape gets the same spec object.
+        expect(q.specFor(table([10, 0, 5]))).toBe(q.specFor(table([1, 2, 3])));
     });
 });

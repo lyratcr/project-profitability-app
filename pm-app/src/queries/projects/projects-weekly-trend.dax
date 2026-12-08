@@ -1,5 +1,9 @@
-// P6 weekly trend: Synerion hours (bars) vs plan hours (Backlog, line) and Project Ops billed hours (line) and the variance % per week by Sunday-Saturday week (dim_calendar[start_of_week_sun],
-// never year_week: open item #22). The app sends the 12-week window; the last week may be the current one, to date.
+// P6 weekly hours vs budget (option A, Ion, 2026-12-08): Synerion hours and Project Ops billed hours as paired bars, the
+// T&M plan hours (Backlog) as the line, by Sunday-Saturday week (dim_calendar[start_of_week_sun], never year_week: open
+// item #22). The app sends the 12-week window; the last week may be the current one, to date.
+// Like with like (Ion, 2026-12-08): the Synerion bar splits the hours of projects with a Fixed Fee plan (no weekly hour
+// budget: their plan quantities are not Synerion hours and land on the 1st of the month, #26/#27) from the rest, and the
+// budget is the T&M plan only, the same lines Project Ops bills (Billed Hours by Person_app).
 DEFINE
     VAR _cutoff = [Last Revenue Date_app]
 EVALUATE
@@ -7,43 +11,52 @@ ADDCOLUMNS (
     SUMMARIZECOLUMNS (
         dim_calendar[start_of_week_sun],
         /* @filters */
-        // 0 for a week with plan but no hours, so the bar layer keeps the query's week order (a plan-only week was
-        // appended after the last one, 2026-11-07). Weeks with neither hours nor plan (before the project starts)
-        // stay blank and drop out (Ion, 2026-11-07).
+        // 0 for a week with plan but no hours, so the bars keep the query's week order (a plan-only week was appended
+        // after the last one, 2026-11-07). Weeks with neither hours nor T&M plan (before the project starts) stay blank
+        // and drop out (Ion, 2026-11-07).
         "Hours",
             IF (
-                NOT ISBLANK ( [Synerion Hours_app] ) || NOT ISBLANK ( [Planned Hours_app] ),
+                NOT ISBLANK ( [Synerion Hours_app] ) || NOT ISBLANK ( [Planned Hours T&M_app] ),
                 COALESCE ( [Synerion Hours_app], 0 )
             ),
-        // 0 budget in a week that has hours but no plan rows, so the budget line stays connected (Ion, 2026-11-07).
-        // Weeks with neither stay blank and drop out (the Hours column above).
+        // The light part of the Synerion bar: hours of projects with a Fixed Fee plan.
+        "HoursFixedFee",
+            IF (
+                NOT ISBLANK ( [Synerion Hours_app] ) || NOT ISBLANK ( [Planned Hours T&M_app] ),
+                COALESCE ( [Synerion Hours Fixed Fee_app], 0 )
+            ),
+        // The solid part: T&M and the other projects, the hours Project Ops bills by the hour.
+        "HoursOther",
+            IF (
+                NOT ISBLANK ( [Synerion Hours_app] ) || NOT ISBLANK ( [Planned Hours T&M_app] ),
+                COALESCE ( [Synerion Hours_app], 0 ) - COALESCE ( [Synerion Hours Fixed Fee_app], 0 )
+            ),
+        // 0 budget in a week that has hours but no T&M plan, so the budget line stays connected (Ion, 2026-11-07).
         "PlannedHours",
             IF (
-                NOT ISBLANK ( [Synerion Hours_app] ) || NOT ISBLANK ( [Planned Hours_app] ),
-                COALESCE ( [Planned Hours_app], 0 )
+                NOT ISBLANK ( [Synerion Hours_app] ) || NOT ISBLANK ( [Planned Hours T&M_app] ),
+                COALESCE ( [Planned Hours T&M_app], 0 )
             ),
-        // Variance = hours billed in Project Ops (Actual) vs plan hours (Backlog), as in Hours vs Backlog by month (Ion,
-        // 2026-11-18; was Synerion vs plan), with the blue line's measure (T&M billed) so the variance matches the gap drawn
-        // above it (Billed Hours_app also counts non-T&M quantities, open item #27). Only weeks the integration has posted (week
-        // Sunday on or before Last Revenue Date_app, like Synerion Hours Integrated_app): a later week has no Project
-        // Ops hours yet, which is not −100%. Same rules as Hours vs Plan Variance %_app: +100% with hours and no plan.
+        // Tooltip only (Ion, 2026-12-08): hours billed in Project Ops (Actual, T&M) vs the T&M plan (Backlog). Only weeks
+        // the integration has posted (week Sunday on or before Last Revenue Date_app): a later week has no Project Ops
+        // hours yet, which is not −100%. +100% with billed hours and no plan, as Hours vs Plan Variance %_app.
         "Variance",
-            VAR _plan = [Planned Hours_app]
+            VAR _plan = [Planned Hours T&M_app]
             VAR _billed = [Billed Hours by Person_app]
             RETURN
                 IF (
                     MAX ( dim_calendar[start_of_week_sun] ) <= _cutoff,
                     IF ( NOT ISBLANK ( _plan ) && _plan <> 0, DIVIDE ( COALESCE ( _billed, 0 ) - _plan, _plan ), IF ( _billed > 0, 1 ) )
                 ),
-        // 1 when the week is posted in Project Ops, 0 when not yet: the variance panel says "not posted" instead of "no plan".
-        // Blank in weeks with neither hours nor plan, so they still drop out.
+        // 1 when the week is posted in Project Ops, 0 when not yet: the Project Ops bar shows as an outline and the tooltip
+        // says "not posted yet". Blank in weeks with neither hours nor plan, so they still drop out.
         "Posted",
             IF (
-                NOT ISBLANK ( [Synerion Hours_app] ) || NOT ISBLANK ( [Planned Hours_app] ),
+                NOT ISBLANK ( [Synerion Hours_app] ) || NOT ISBLANK ( [Planned Hours T&M_app] ),
                 IF ( MAX ( dim_calendar[start_of_week_sun] ) <= _cutoff, 1, 0 )
             ),
-        // Third series (Ion, 2026-11-16): T&M hours billed in Project Ops (Actual scenario); blank for weeks the
-        // integration hasn't posted yet and for Fixed Fee projects (no hours of work in Project Ops).
+        // T&M hours billed in Project Ops (Actual scenario); blank for weeks the integration hasn't posted yet and for
+        // Fixed Fee projects (no hours of work in Project Ops).
         "Billed", [Billed Hours by Person_app]
     ),
     "Week", FORMAT ( dim_calendar[start_of_week_sun], "m/d" ),

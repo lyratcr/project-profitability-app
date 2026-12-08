@@ -50,7 +50,6 @@ import {
     projectsTrendMonths,
     projectsTrendSummaryColumns,
     projectsWeeklyTrend,
-    projectsWeeklyVariance,
 } from "@/queries/projects";
 import { AxCard } from "./ax/ax-card.component";
 import { AxPageHeader } from "./ax/ax-page-header.component";
@@ -190,7 +189,6 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
             // Act 1, budget by project (PM feedback, 2026-11-20): whole-life budget measures; last week only for Hours vs plan.
             budgetByProject: projectsBudgetByProject({ filters: weekArgs(last) }),
             weekly: projectsWeeklyTrend({ filters: trendArgs, glass }),
-            variance: glass ? projectsWeeklyVariance({ filters: trendArgs, glass }) : null,
             // Act 3: hours by month over the same months as revenue by month, so both tables read side by side (Ion, 2026-11-16).
             trendMonths: projectsTrendMonths({ filters: [dateRangeArg(months.start, months.end), ...project] }),
             matrixWindow,
@@ -339,25 +337,24 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                                 {(table) => {
                                     const data = toDataTable(table, model.weekly.columnMetadata);
                                     return (
-                                        <>
-                                            {/* Layers: glass bars behind, the budget line in front with a CSS drop shadow (global.css). */}
-                                            <div className="ax-trend-layered">
-                                                <TrendChart chromeless data={data} spec={model.weekly.vegaLiteSpec} title="Weekly hours vs budget" height={260} capabilities={TREND_CAPABILITIES} />
-                                            </div>
-                                            {model.variance && (
-                                                <div className="ax-trend-lollipop">
-                                                    <TrendChart chromeless data={data} spec={model.variance.vegaLiteSpec} title="Weekly variance vs budget" height={150} capabilities={TREND_CAPABILITIES} />
-                                                </div>
-                                            )}
-                                        </>
+                                        <div className="ax-trend-layered">
+                                            <TrendChart
+                                                chromeless
+                                                data={data}
+                                                spec={model.weekly.specFor(table)}
+                                                title="Weekly hours vs budget"
+                                                height={280}
+                                                capabilities={TREND_CAPABILITIES}
+                                            />
+                                        </div>
                                     );
                                 }}
                             </QueryStates>
                             <p className="caption m-0 mt-3 text-muted-foreground">
-                                Three scenarios: Synerion hours logged (bars), budget = plan hours (Backlog) and T&amp;M hours billed in Project Ops
-                                (blue, solid: it already happened; only weeks the integration has posted; none for Fixed Fee projects). The budget line is dashed: it's a plan. The variance compares Project Ops with the Backlog
-                                (green up above it, red down below it), only in weeks the integration has posted. On Fixed Fee projects the weekly budget is
-                                tiny, so the variance is very large (open item #26).
+                                Per week, Synerion hours logged (gold) next to the T&amp;M hours billed in Project Ops (blue: only weeks the integration has
+                                posted; a dashed outline marks a week not posted yet). The faint gold part is the hours of Fixed Fee projects: they have no
+                                weekly hour budget, so the budget line is the T&amp;M plan (Backlog) only, dashed because it's a plan. Hover a week for Project
+                                Ops vs Backlog.
                             </p>
                         </AxCard>
 
@@ -734,36 +731,28 @@ function WeekVsPlan({ last, current }: { last: WeekColumn; current: WeekColumn }
 
 /** Legend for the weekly trend and its variance panel. Keys carry the colour; text stays in ink. */
 function TrendLegend(): ReactElement {
+    // Option A (Ion, 2026-12-08): flat colours, the same marks as the chart.
     return (
         // Phones (2026-12-02 release check): the legend shrinks and wraps instead of widening the page past 390 px.
         <ul className="m-0 flex min-w-0 list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-200 text-muted-foreground sm:shrink-0" aria-label="Legend">
             <li className="flex items-center gap-2">
-                <span aria-hidden="true" className="inline-block h-3 w-2.5 rounded-t-[3px] bg-[image:var(--gradient-gold)] opacity-70" />
-                Synerion hours
+                <span aria-hidden="true" className="inline-block h-3 w-2.5 rounded-t-[3px] bg-[var(--yellow-300)]" />
+                Synerion
             </li>
             <li className="flex items-center gap-2">
-                {/* Dashed: the budget is a plan (Ion, 2026-11-16). Drawn as SVG so the dashes show around the point. */}
-                <svg aria-hidden="true" width="30" height="10" viewBox="0 0 30 10" className="shrink-0 overflow-visible">
-                    <line x1="0" y1="5" x2="30" y2="5" stroke="var(--ink)" strokeWidth="2.5" strokeDasharray="4 3" />
-                    <circle cx="15" cy="5" r="3.5" fill="var(--ink)" stroke="var(--surface)" strokeWidth="2" />
+                <span aria-hidden="true" className="inline-block h-3 w-2.5 rounded-t-[3px] border border-[color-mix(in_srgb,var(--yellow-300)_60%,transparent)] bg-[color-mix(in_srgb,var(--yellow-300)_14%,transparent)]" />
+                Fixed Fee projects
+            </li>
+            <li className="flex items-center gap-2">
+                <span aria-hidden="true" className="inline-block h-3 w-2.5 rounded-t-[3px] bg-[var(--blue-300)]" />
+                Project Ops
+            </li>
+            <li className="flex items-center gap-2">
+                {/* Dashed: the budget is a plan (Ion, 2026-11-16). */}
+                <svg aria-hidden="true" width="26" height="10" viewBox="0 0 26 10" className="shrink-0 overflow-visible">
+                    <path d="M0 7 C 8 7, 9 3, 13 3 S 19 6, 26 5" fill="none" stroke="var(--ink)" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
                 </svg>
-                Budget hours (Backlog)
-            </li>
-            <li className="flex items-center gap-2">
-                {/* Solid: Project Ops is what already happened. */}
-                <svg aria-hidden="true" width="30" height="10" viewBox="0 0 30 10" className="shrink-0 overflow-visible">
-                    <line x1="0" y1="5" x2="30" y2="5" stroke="var(--blue-300)" strokeWidth="2.5" />
-                    <rect x="11.5" y="1.5" width="7" height="7" transform="rotate(45 15 5)" fill="var(--blue-300)" stroke="var(--surface)" strokeWidth="1.5" />
-                </svg>
-                Billed in Project Ops
-            </li>
-            <li className="flex items-center gap-2">
-                <span aria-hidden="true" className="inline-block size-2 rounded-full bg-[var(--positive)]" />
-                Above Backlog
-            </li>
-            <li className="flex items-center gap-2">
-                <span aria-hidden="true" className="inline-block size-2 rounded-full bg-[var(--negative)]" />
-                Below Backlog
+                Backlog (T&amp;M)
             </li>
         </ul>
     );
