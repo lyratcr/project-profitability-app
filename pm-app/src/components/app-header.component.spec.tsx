@@ -44,6 +44,9 @@ describe("AppHeader", () => {
         expect(screen.getByText("PM Performance Hub")).toBeInTheDocument();
         const tabs = screen.getAllByRole("tab");
         expect(tabs.map((t) => t.textContent)).toEqual(["Project Health", "Project History", "Resource Allocation", "Resource Utilization"]);
+        // One decorative icon per tab (Ion, 2026-12-08); the label stays the tab's name.
+        expect(tabs.every((t) => t.querySelector("svg[aria-hidden='true']") !== null)).toBe(true);
+        expect(tabs.map((t) => t.getAttribute("title"))).toEqual(["Project Health", "Project History", "Resource Allocation", "Resource Utilization"]);
         expect(screen.getByRole("tab", { name: "Project History" })).toHaveAttribute("href", "#/history");
         expect(screen.getByRole("tab", { current: "page" })).toHaveTextContent("Project Health");
         expect(screen.getByRole("tab", { name: "Resource Utilization" })).toHaveAttribute("href", "#/utilization");

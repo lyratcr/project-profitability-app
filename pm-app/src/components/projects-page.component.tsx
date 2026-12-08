@@ -1,10 +1,13 @@
-import { useMemo, type ReactElement, type ReactNode } from "react";
+import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { formatValue } from "@microsoft/fabric-visuals-core";
 import { useDesignTokens } from "@/hooks/use-design-tokens";
 import { useSemanticModelQuery } from "@/hooks/use-semantic-model-query";
 import { budgetTone } from "@/lib/budget-status";
 import { signedChange } from "@/lib/change";
 import { describeFilterContext } from "@/lib/filter-context";
+import { readPace, readPaceRows } from "@/lib/pace";
+import { paceVerdict, projectsPaceVerdict, revenueVerdict } from "@/lib/plan-end-verdict";
+import { readProjection } from "@/lib/revenue-projection";
 import { DATA_START, dateRangeArg, monthWindow, projectScope, projectScopeArgs, TREND_MONTHS, type FilterOptions, type FilterState } from "@/lib/filters";
 import { completeWeeksWindow } from "@/lib/pace";
 import { describeDaysLeft, parseModelDate, planEndStatus, type PlanEndStatus } from "@/lib/plan-end";
@@ -55,6 +58,7 @@ import { AxCard } from "./ax/ax-card.component";
 import { AxPageHeader } from "./ax/ax-page-header.component";
 import { BudgetByProject } from "./budget-by-project.component";
 import { PaceToPlanEnd } from "./pace-to-plan-end.component";
+import { PlanEndToggle, type PlanEndView } from "./plan-end-toggle.component";
 import { ProjectsByPace } from "./projects-by-pace.component";
 import { RevenueByPerson } from "./revenue-by-person.component";
 import { RevenueProjection } from "./revenue-projection.component";
@@ -236,9 +240,17 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
     const peopleWeeksResult = useSemanticModelQuery(runIf(single, model.peopleWeeks));
     const roleWeeksResult = useSemanticModelQuery(runIf(single, model.roleWeeks));
     const projectsWeeksResult = useSemanticModelQuery(runIf(!single, model.projectsWeeks));
-    const reconcilePeopleResult = useSemanticModelQuery(runIf(single, model.reconcilePeople));
-    const reconcileTotalResult = useSemanticModelQuery(run(model.reconcileTotal));
-    const reconcileProjectsResult = useSemanticModelQuery(runIf(!single, model.reconcileProjects));
+    // The matrix card compares Project Ops with the budget (Backlog) or with Synerion (Ion, 2026-12-08). The Synerion
+    // queries run on the first pick only, then stay loaded so switching back and forth is instant.
+    const [compare, setCompare] = useState<MatrixCompare>("backlog");
+    const [synerionPicked, setSynerionPicked] = useState(false);
+    const pickCompare = (next: MatrixCompare) => {
+        setCompare(next);
+        if (next === "synerion") setSynerionPicked(true);
+    };
+    const reconcilePeopleResult = useSemanticModelQuery(runIf(synerionPicked && single, model.reconcilePeople));
+    const reconcileTotalResult = useSemanticModelQuery(runIf(synerionPicked, model.reconcileTotal));
+    const reconcileProjectsResult = useSemanticModelQuery(runIf(synerionPicked && !single, model.reconcileProjects));
     const projectWeeksResult = useSemanticModelQuery(run(model.projectWeeks));
     const revenueResult = useSemanticModelQuery(run(model.revenue));
     const paceResult = useSemanticModelQuery(runIf(open && single, model.pace));
@@ -249,6 +261,13 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
     const revenueByPersonResult = useSemanticModelQuery(runIf(single, model.revenueByPerson));
     const revenueUnassignedResult = useSemanticModelQuery(runIf(single, model.revenueUnassigned));
     const revenueProjectionWeeksResult = useSemanticModelQuery(runIf(open, model.revenueProjectionWeeks));
+    // Act 4 is one card, Revenue to plan end or Pace to plan end (Ion, 2026-12-08), revenue first (2026-11-17). Both
+    // queries still run on load: each button carries its view's answer, so the hidden one still raises its flag.
+    const [planEndView, setPlanEndView] = useState<PlanEndView>("revenue");
+    const revenueAnswer = revenueProjectionResult.data?.status === "success" ? revenueVerdict(readProjection(revenueProjectionResult.data.table)) : null;
+    const paceTable = single ? paceResult.data : paceByProjectResult.data;
+    const hoursAnswer = paceTable?.status === "success" ? (single ? paceVerdict(readPace(paceTable.table)) : projectsPaceVerdict(readPaceRows(paceTable.table))) : null;
+    const planEndToggle = <PlanEndToggle value={planEndView} onChange={setPlanEndView} revenue={revenueAnswer} hours={hoursAnswer} />;
     // Matrix source (Ion, 2026-11-16): weeks up to the last day billed in Project Ops show Project Ops hours.
     const billedThroughData = useSemanticModelQuery(run(projectsBilledThrough())).data;
     const billedThrough = billedThroughData?.status === "success" ? parseModelDate(cell(billedThroughData.table, BILLED_THROUGH_COLUMN)) : null;
@@ -282,7 +301,11 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                     <a
                         className="font-semibold underline"
                         href={reviewHref}
-                        onClick={() => window.setTimeout(() => document.getElementById(PEOPLE_TABLE_ID)?.scrollIntoView({ behavior: "smooth" }), 0)}
+                        onClick={() => {
+                            // Last week's hours vs budget: the Backlog comparison, whatever was picked before.
+                            setCompare("backlog");
+                            window.setTimeout(() => document.getElementById(PEOPLE_TABLE_ID)?.scrollIntoView({ behavior: "smooth" }), 0);
+                        }}
                     >
                         Go to last week&apos;s hours
                     </a>
@@ -360,45 +383,104 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                         </AxCard>
 
 
-                        {/* The people (one project) or project (several) x week matrix, right under the weekly chart it explains (Ion, 2026-11-16). */}
+                        {/* One matrix card, two comparisons (Ion, 2026-12-08): Project Ops vs the budget (Backlog), or Project Ops vs
+                            Synerion to find adjustments and integration problems (6.10). Right under the weekly chart it explains. */}
                         <div id={PEOPLE_TABLE_ID} className="scroll-mt-4">
                             <AxCard
-                                title={single ? "Project Ops vs budget (Backlog) by person" : "Project Ops vs budget (Backlog) by project"}
-                                subtitle={
-                                    single
-                                        ? `Every week from the project's first, Sunday to Saturday · scroll sideways for earlier weeks · ${open ? "the highlighted column is last week" : "up to the project's last activity"}`
-                                        : `Last ${AGGREGATE_MATRIX_WEEKS} weeks, Sunday to Saturday · scroll sideways for earlier weeks · pick a project to see it by person`
+                                title={
+                                    compare === "backlog"
+                                        ? single ? "Project Ops vs budget (Backlog) by person" : "Project Ops vs budget (Backlog) by project"
+                                        : single ? "Project Ops vs Synerion hours by person" : "Project Ops vs Synerion hours by project"
                                 }
-                                aside={<MatrixLegend billedThrough={billedThrough} />}
+                                subtitle={
+                                    compare === "synerion"
+                                        ? `Weeks already in Project Ops${billedThrough ? ` (through ${dateFormat.format(billedThrough)})` : ""} · T&M projects only · scroll sideways for earlier weeks`
+                                        : single
+                                          ? `Every week from the project's first, Sunday to Saturday · scroll sideways for earlier weeks · ${open ? "the highlighted column is last week" : "up to the project's last activity"}`
+                                          : `Last ${AGGREGATE_MATRIX_WEEKS} weeks, Sunday to Saturday · scroll sideways for earlier weeks · pick a project to see it by person`
+                                }
+                                aside={
+                                    <div className="ax-matrix-aside flex w-full min-w-0 flex-col items-start gap-2 sm:w-auto sm:shrink-0 sm:items-end">
+                                        <CompareToggle value={compare} onChange={pickCompare} />
+                                        {compare === "backlog" ? <MatrixLegend billedThrough={billedThrough} /> : <ReconcileLegend />}
+                                    </div>
+                                }
                             >
-                                {single ? (
-                                    /* One model query per block: people, plan by role, and the project row; the matrix only places them. */
-                                    <QueryStates result={peopleWeeksResult} shape="table" title="Hours vs budget by person" emptyMessage="Nobody logged time or was planned on this project yet.">
+                                {compare === "backlog" ? (
+                                    single ? (
+                                        /* One model query per block: people, plan by role, and the project row; the matrix only places them. */
+                                        <QueryStates result={peopleWeeksResult} shape="table" title="Hours vs budget by person" emptyMessage="Nobody logged time or was planned on this project yet.">
+                                            {(people) => (
+                                                <QueryStates result={roleWeeksResult} shape="table" title="Plan by role" allowEmpty>
+                                                    {(roles) => (
+                                                        <QueryStates result={projectWeeksResult} shape="table" title="Project total" allowEmpty>
+                                                            {(project) => (
+                                                                <MatrixView
+                                                                    matrix={buildPeopleMatrix(people, roles, project)}
+                                                                    current={model.current.start}
+                                                                    selected={model.last.start}
+                                                                    breakdownFor={model.breakdownFor}
+                                                                    project={filters.project ?? ""}
+                                                                    rowLabel="Person"
+                                                                    billedThrough={billedThrough}
+                                                                    kpis={{ period: "Project to date" }}
+                                                                />
+                                                            )}
+                                                        </QueryStates>
+                                                    )}
+                                                </QueryStates>
+                                            )}
+                                        </QueryStates>
+                                    ) : (
+                                        <QueryStates result={projectsWeeksResult} shape="table" title="Hours vs budget by project" emptyMessage="No hours or plan on these projects in these weeks.">
+                                            {(projects) => (
+                                                <QueryStates result={projectWeeksResult} shape="table" title="Total" allowEmpty>
+                                                    {(total) => (
+                                                        <MatrixView
+                                                            matrix={buildProjectMatrix(projects, total)}
+                                                            current={model.current.start}
+                                                            selected={model.last.start}
+                                                            project={projectsLabel}
+                                                            rowLabel="Project"
+                                                            billedThrough={billedThrough}
+                                                            rowLimit={AGGREGATE_ROWS}
+                                                            onRowPick={(key) => onFiltersChange?.({ ...filters, project: key })}
+                                                            kpis={{ period: `Last ${AGGREGATE_MATRIX_WEEKS} weeks` }}
+                                                        />
+                                                    )}
+                                                </QueryStates>
+                                            )}
+                                        </QueryStates>
+                                    )
+                                ) : single ? (
+                                    <QueryStates
+                                        result={reconcilePeopleResult}
+                                        shape="table"
+                                        title="Project Ops vs Synerion hours by person"
+                                        emptyMessage="No T&M hours to compare: Fixed Fee projects have no hours of work in Project Ops, and this project has none billed yet."
+                                    >
                                         {(people) => (
-                                            <QueryStates result={roleWeeksResult} shape="table" title="Plan by role" allowEmpty>
-                                                {(roles) => (
-                                                    <QueryStates result={projectWeeksResult} shape="table" title="Project total" allowEmpty>
-                                                        {(project) => (
-                                                            <MatrixView
-                                                                matrix={buildPeopleMatrix(people, roles, project)}
-                                                                current={model.current.start}
-                                                                selected={model.last.start}
-                                                                breakdownFor={model.breakdownFor}
-                                                                project={filters.project ?? ""}
-                                                                rowLabel="Person"
-                                                                billedThrough={billedThrough}
-                                                                kpis={{ period: "Project to date" }}
-                                                            />
-                                                        )}
-                                                    </QueryStates>
+                                            <QueryStates result={reconcileTotalResult} shape="table" title="Project total" allowEmpty>
+                                                {(project) => (
+                                                    <MatrixView
+                                                        matrix={buildPeopleMatrix(people, EMPTY_TABLE, project)}
+                                                        current={model.current.start}
+                                                        selected={model.last.start}
+                                                        breakdownFor={model.breakdownFor}
+                                                        project={filters.project ?? ""}
+                                                        rowLabel="Person"
+                                                        billedThrough={billedThrough}
+                                                        mode="reconcile"
+                                                        kpis={{ period: "Project to date" }}
+                                                    />
                                                 )}
                                             </QueryStates>
                                         )}
                                     </QueryStates>
                                 ) : (
-                                    <QueryStates result={projectsWeeksResult} shape="table" title="Hours vs budget by project" emptyMessage="No hours or plan on these projects in these weeks.">
+                                    <QueryStates result={reconcileProjectsResult} shape="table" title="Project Ops vs Synerion hours by project" emptyMessage="No T&M hours to compare on these projects.">
                                         {(projects) => (
-                                            <QueryStates result={projectWeeksResult} shape="table" title="Total" allowEmpty>
+                                            <QueryStates result={reconcileTotalResult} shape="table" title="Total" allowEmpty>
                                                 {(total) => (
                                                     <MatrixView
                                                         matrix={buildProjectMatrix(projects, total)}
@@ -409,6 +491,7 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                                                         billedThrough={billedThrough}
                                                         rowLimit={AGGREGATE_ROWS}
                                                         onRowPick={(key) => onFiltersChange?.({ ...filters, project: key })}
+                                                        mode="reconcile"
                                                         kpis={{ period: `Last ${AGGREGATE_MATRIX_WEEKS} weeks` }}
                                                     />
                                                 )}
@@ -417,72 +500,14 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                                     </QueryStates>
                                 )}
                                 <p className="caption m-0 mt-3 text-muted-foreground">
-                                    {single
-                                        ? "Budget = the person's plan hours (Backlog) matched by Auxis ID. Hours logged without a budget count as over (+); budget without hours as under (−). Plan not assigned to a person in Project Operations is shown by role, with 0 hours (nobody logs time against a role), as in the Backlog vs Actuals report; catalog services are not people (open item #27). On Fixed Fee projects the month's plan lands in the week that holds the 1st (#26)."
-                                        : "Budget = the project's plan hours (Backlog). Total = the weeks shown. On Fixed Fee projects the month's plan lands in the week that holds the 1st (#26)."}
+                                    {compare === "synerion"
+                                        ? "Each cell: T&M hours billed in Project Ops · of hours logged in Synerion · the difference. A difference is an adjustment made in Project Ops (for example, a holiday not billed) or an integration problem. Fixed Fee projects are left out: Project Ops has no hours of work for them. No plan-by-role rows here: nobody logs time against a role."
+                                        : single
+                                          ? "Budget = the person's plan hours (Backlog) matched by Auxis ID. Hours logged without a budget count as over (+); budget without hours as under (−). Plan not assigned to a person in Project Operations is shown by role, with 0 hours (nobody logs time against a role), as in the Backlog vs Actuals report; catalog services are not people (open item #27). On Fixed Fee projects the month's plan lands in the week that holds the 1st (#26)."
+                                          : "Budget = the project's plan hours (Backlog). Total = the weeks shown. On Fixed Fee projects the month's plan lands in the week that holds the 1st (#26)."}
                                 </p>
                             </AxCard>
                         </div>
-
-                        {/* Project Ops vs Synerion (Ion, 2026-11-16, 6.10): the same matrix, comparing what was billed with what was logged,
-                            to find adjustments and integration problems. */}
-                        <AxCard
-                            title={single ? "Project Ops vs Synerion hours by person" : "Project Ops vs Synerion hours by project"}
-                            subtitle={`Weeks already in Project Ops${billedThrough ? ` (through ${dateFormat.format(billedThrough)})` : ""} · T&M projects · scroll sideways for earlier weeks`}
-                            aside={<ReconcileLegend />}
-                        >
-                            {single ? (
-                                <QueryStates
-                                    result={reconcilePeopleResult}
-                                    shape="table"
-                                    title="Project Ops vs Synerion hours by person"
-                                    emptyMessage="No T&M hours to compare: Fixed Fee projects have no hours of work in Project Ops, and this project has none billed yet."
-                                >
-                                    {(people) => (
-                                        <QueryStates result={reconcileTotalResult} shape="table" title="Project total" allowEmpty>
-                                            {(project) => (
-                                                <MatrixView
-                                                    matrix={buildPeopleMatrix(people, EMPTY_TABLE, project)}
-                                                    current={model.current.start}
-                                                    selected={model.last.start}
-                                                    breakdownFor={model.breakdownFor}
-                                                    project={filters.project ?? ""}
-                                                    rowLabel="Person"
-                                                    billedThrough={billedThrough}
-                                                    mode="reconcile"
-                                                    kpis={{ period: "Project to date" }}
-                                                />
-                                            )}
-                                        </QueryStates>
-                                    )}
-                                </QueryStates>
-                            ) : (
-                                <QueryStates result={reconcileProjectsResult} shape="table" title="Project Ops vs Synerion hours by project" emptyMessage="No T&M hours to compare on these projects.">
-                                    {(projects) => (
-                                        <QueryStates result={reconcileTotalResult} shape="table" title="Total" allowEmpty>
-                                            {(total) => (
-                                                <MatrixView
-                                                    matrix={buildProjectMatrix(projects, total)}
-                                                    current={model.current.start}
-                                                    selected={model.last.start}
-                                                    project={projectsLabel}
-                                                    rowLabel="Project"
-                                                    billedThrough={billedThrough}
-                                                    rowLimit={AGGREGATE_ROWS}
-                                                    onRowPick={(key) => onFiltersChange?.({ ...filters, project: key })}
-                                                    mode="reconcile"
-                                                    kpis={{ period: `Last ${AGGREGATE_MATRIX_WEEKS} weeks` }}
-                                                />
-                                            )}
-                                        </QueryStates>
-                                    )}
-                                </QueryStates>
-                            )}
-                            <p className="caption m-0 mt-3 text-muted-foreground">
-                                Each cell: T&amp;M hours billed in Project Ops · of hours logged in Synerion · the difference. A difference is an adjustment made in
-                                Project Ops (for example, a holiday not billed) or an integration problem. Fixed Fee projects are left out: Project Ops has no hours of work for them.
-                            </p>
-                        </AxCard>
                         {/* Hours by month closes act 2; act 3 is all money (Ion, 2026-11-17). */}
                         <AxCard
                             title="Hours vs Backlog by month"
@@ -518,12 +543,13 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                         title="What comes next"
                         question={single ? "Where does the revenue land, and does the hours budget last at this pace?" : "Where does the revenue land, and which hours budgets won't last at this pace?"}
                     >
-                        {/* Revenue first, then the hours pace (Ion, 2026-11-17). */}
-                        <RevenueProjection summary={revenueProjectionResult} weeks={revenueProjectionWeeksResult} single={single} />
-                        {single ? (
-                            <PaceToPlanEnd pace={paceResult} history={paceWeeksResult} asOf={model.paceAsOf} />
+                        {/* One card with a Revenue | Hours toggle (Ion, 2026-12-08); revenue first (2026-11-17). */}
+                        {planEndView === "revenue" ? (
+                            <RevenueProjection summary={revenueProjectionResult} weeks={revenueProjectionWeeksResult} single={single} toggle={planEndToggle} />
+                        ) : single ? (
+                            <PaceToPlanEnd pace={paceResult} history={paceWeeksResult} asOf={model.paceAsOf} toggle={planEndToggle} />
                         ) : (
-                            <ProjectsByPace result={paceByProjectResult} onPick={(key) => onFiltersChange?.({ ...filters, project: key })} />
+                            <ProjectsByPace result={paceByProjectResult} onPick={(key) => onFiltersChange?.({ ...filters, project: key })} toggle={planEndToggle} />
                         )}
                     </StoryAct>
                     )}
@@ -534,6 +560,22 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
 }
 
 const EMPTY_TABLE: QueryTable = { columns: [], rows: [] } as unknown as QueryTable;
+
+type MatrixCompare = "backlog" | "synerion";
+
+/** What the matrix compares Project Ops hours with (Ion, 2026-12-08): one card instead of two near-identical ones. */
+function CompareToggle({ value, onChange }: { value: MatrixCompare; onChange: (next: MatrixCompare) => void }): ReactElement {
+    return (
+        <div className="ax-seg" role="group" aria-label="Compare Project Ops hours with">
+            <button type="button" aria-pressed={value === "backlog"} onClick={() => onChange("backlog")}>
+                vs Backlog
+            </button>
+            <button type="button" aria-pressed={value === "synerion"} onClick={() => onChange("synerion")}>
+                vs Synerion
+            </button>
+        </div>
+    );
+}
 
 /** Legend for the Project Ops vs Synerion matrix: what a cell shows; any difference is amber, a match is neutral. */
 function ReconcileLegend(): ReactElement {

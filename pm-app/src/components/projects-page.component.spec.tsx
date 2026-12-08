@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { monthPeriod, type FilterOptions, type FilterState } from "@/lib/filters";
 import { PAGES } from "@/lib/routes";
 import { defaultWeek } from "@/lib/weeks";
@@ -54,6 +54,41 @@ describe("ProjectsPage", () => {
         expect(run.some((q) => q.includes("dim_employee[employee_full_name]"))).toBe(false);
         expect(screen.getByText("Project Ops vs budget (Backlog) by project")).toBeTruthy();
         expect(screen.getByText("How is the project right now?")).toBeTruthy();
+    });
+
+    it("shows one matrix card with a toggle: Backlog first, the Synerion queries only once picked, and kept after (Ion, 2026-12-08)", () => {
+        hook.calls = [];
+        const now = new Date(2026, 10, 4, 10);
+        render(<ProjectsPage page={page} filters={state(now, "UIP-101-01")} options={options} params={new URLSearchParams()} now={now} />);
+        const reconcile = () => hook.calls.filter((q) => q.includes("[Billed vs Synerion Hours_app]"));
+        expect(screen.getByText("Project Ops vs budget (Backlog) by person")).toBeTruthy();
+        expect(screen.queryByText("Project Ops vs Synerion hours by person")).toBeNull();
+        expect(reconcile()).toEqual([]);
+
+        const toggle = screen.getByRole("group", { name: "Compare Project Ops hours with" });
+        fireEvent.click(within(toggle).getByRole("button", { name: "vs Synerion" }));
+        expect(screen.getAllByText("Project Ops vs Synerion hours by person").length).toBeGreaterThan(0);
+        expect(screen.queryByText("Project Ops vs budget (Backlog) by person")).toBeNull();
+        expect(within(toggle).getByRole("button", { name: "vs Synerion" }).getAttribute("aria-pressed")).toBe("true");
+        expect(reconcile().length).toBeGreaterThan(0);
+
+        // Back to Backlog: the Synerion queries stay loaded, so switching again is instant.
+        hook.calls = [];
+        fireEvent.click(within(toggle).getByRole("button", { name: "vs Backlog" }));
+        expect(screen.getByText("Project Ops vs budget (Backlog) by person")).toBeTruthy();
+        expect(reconcile().length).toBeGreaterThan(0);
+    });
+
+    it("shows act 4 as one card with a Revenue | Hours toggle, revenue first (Ion, 2026-12-08)", () => {
+        const now = new Date(2026, 10, 4, 10);
+        render(<ProjectsPage page={page} filters={state(now, "UIP-101-01")} options={options} params={new URLSearchParams()} now={now} />);
+        const toggle = screen.getByRole("group", { name: "Show revenue or hours to plan end" });
+        expect(screen.getAllByText("Revenue to plan end").length).toBeGreaterThan(0);
+        expect(screen.queryByText("Pace to plan end")).toBeNull();
+        fireEvent.click(within(toggle).getByRole("button", { name: /^Hours/ }));
+        expect(screen.getAllByText("Pace to plan end").length).toBeGreaterThan(0);
+        expect(screen.queryByText("Revenue to plan end")).toBeNull();
+        expect(within(screen.getByRole("group", { name: "Show revenue or hours to plan end" })).getByRole("button", { name: /^Hours/ }).getAttribute("aria-pressed")).toBe("true");
     });
 
     it("narrows to the PM's projects when a PM is picked", () => {

@@ -1,3 +1,7 @@
+import type { QueryTable } from "@microsoft/rayfin-connector-fabric-semanticmodel";
+import { projectsPaceByProjectColumns, projectsPaceColumns } from "@/queries/projects/projects-queries";
+import { parseModelDate } from "./plan-end";
+import { cell, numberCell } from "./query-table";
 import { lastWeek } from "./weeks";
 
 /**
@@ -40,4 +44,59 @@ export function paceStory(v: PaceValues): PaceStory {
     if (v.left !== null && v.left <= 0) return "over-budget";
     if (v.runout === null || v.weeksBefore === null) return "no-pace";
     return v.weeksBefore > 0 ? "runs-out-early" : "lasts";
+}
+
+/** Status of each story: the dot tone and a word, never colour alone (Projects by pace, the act 4 toggle). */
+export const PACE_STATUS: Record<PaceStory, { tone: "negative" | "positive" | "warning" | "info" | "none"; label: string }> = {
+    "runs-out-early": { tone: "negative", label: "Runs out early" },
+    "over-budget": { tone: "negative", label: "Over budget" },
+    lasts: { tone: "positive", label: "Lasts to plan end" },
+    "no-pace": { tone: "info", label: "No hours lately" },
+    "plan-ended": { tone: "warning", label: "Plan ended" },
+    "no-budget": { tone: "none", label: "Fixed Fee, no hours budget" },
+};
+
+/** The pace measures of one project (projects-pace.dax). */
+export function readPace(table: QueryTable): PaceValues {
+    const c = projectsPaceColumns;
+    return {
+        budget: numberCell(table, c.budget),
+        toDate: numberCell(table, c.toDate),
+        left: numberCell(table, c.left),
+        pace: numberCell(table, c.pace),
+        weeksToEnd: numberCell(table, c.weeksToEnd),
+        needed: numberCell(table, c.needed),
+        runout: parseModelDate(cell(table, c.runout)),
+        weeksBefore: numberCell(table, c.weeksBefore),
+        planEnd: parseModelDate(cell(table, c.planEnd)),
+    };
+}
+
+export interface PaceRow {
+    key: string;
+    name: string;
+    pm: string | null;
+    values: PaceValues;
+    story: PaceStory;
+}
+
+/** One row per project in scope (projects-pace-by-project.dax), in the model query's order. */
+export function readPaceRows(table: QueryTable): PaceRow[] {
+    const c = projectsPaceByProjectColumns;
+    return table.rows.map((_, i) => {
+        const values: PaceValues = {
+            budget: numberCell(table, c.budget, i),
+            toDate: numberCell(table, c.toDate, i),
+            left: numberCell(table, c.left, i),
+            pace: numberCell(table, c.pace, i),
+            weeksToEnd: numberCell(table, c.weeksToEnd, i),
+            needed: numberCell(table, c.needed, i),
+            runout: parseModelDate(cell(table, c.runout, i)),
+            weeksBefore: numberCell(table, c.weeksBefore, i),
+            planEnd: parseModelDate(cell(table, c.planEnd, i)),
+        };
+        const key = String(cell(table, c.projectKey, i) ?? "");
+        const pm = cell(table, c.pm, i);
+        return { key, name: String(cell(table, c.projectName, i) ?? key), pm: typeof pm === "string" && pm.trim() !== "" ? pm.trim() : null, values, story: paceStory(values) };
+    });
 }
