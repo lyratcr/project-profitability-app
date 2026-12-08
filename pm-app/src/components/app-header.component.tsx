@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { AlertTriangle, Moon, Sun } from "lucide-react";
+import { AlertTriangle, CalendarRange, Gauge, HeartPulse, History, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useThemeContext } from "@/hooks/theme.context";
 import { useSemanticModelQuery } from "@/hooks/use-semantic-model-query";
 import { formatDay, isHoursStale, parseModelDate } from "@/lib/freshness";
@@ -9,6 +9,17 @@ import { UserAvatar } from "./user-avatar.component";
 // Official Auxis logos (design-system/assets/logos): colour on light grounds, reversed on dark. Never recoloured.
 import logoColor from "../../../design-system/assets/logos/auxis-logo-color.png";
 import logoReversed from "../../../design-system/assets/logos/auxis-logo-reversed.png";
+
+/**
+ * One small line icon per page tab (Ion, 2026-12-08), the app's lucide set, in the tab's own colour: Project Health a
+ * pulse, Project History a clock turning back, Resource Allocation the weeks booked, Resource Utilization a gauge.
+ */
+const TAB_ICONS: Readonly<Record<string, LucideIcon>> = {
+    projects: HeartPulse,
+    history: History,
+    allocation: CalendarRange,
+    utilization: Gauge,
+};
 
 /** Name in the top bar of the PM app (Ion, 2026-11-16). */
 export const APP_NAME = "PM Performance Hub";
@@ -88,13 +99,16 @@ export function AppHeader({ current, params, today = new Date() }: AppHeaderProp
                 <img className="ax-logo ax-logo-light" src={logoColor} alt="Auxis" />
                 <img className="ax-logo ax-logo-dark" src={logoReversed} alt="Auxis" />
                 <span className="ax-header-title hidden sm:inline">{APP_NAME}</span>
-                <div className="ax-header-spacer" />
-                {/* Page tabs only when there is more than one page. */}
+                {/* Page tabs only when there is more than one page: equal widths, lined up with the page content (the filter
+                    box) where the header has room, else filling the space between the title and the theme button (Ion,
+                    2026-12-08). The spacer keeps the buttons on the right when the tabs leave the row. */}
+                <div className={PAGES.length > 1 ? "ax-header-spacer ax-header-nav-spacer" : "ax-header-spacer"} />
                 {PAGES.length > 1 && (
-                <nav aria-label="Pages" className="min-w-0 overflow-x-auto">
+                <nav aria-label="Pages" className="ax-header-nav">
                     <div className="ax-tabs" role="tablist">
                         {PAGES.map((page) => {
                             const active = page.id === current.id;
+                            const Icon = TAB_ICONS[page.id];
                             return (
                                 <a
                                     key={page.id}
@@ -102,9 +116,11 @@ export function AppHeader({ current, params, today = new Date() }: AppHeaderProp
                                     role="tab"
                                     aria-selected={active}
                                     aria-current={active ? "page" : undefined}
-                                    className="ax-tab inline-flex items-center whitespace-nowrap no-underline"
+                                    className="ax-tab inline-flex items-center gap-2 whitespace-nowrap no-underline"
+                                    title={page.label}
                                 >
-                                    {page.label}
+                                    {Icon && <Icon className="ax-tab-icon" aria-hidden="true" />}
+                                    <span className="ax-tab-label">{page.label}</span>
                                 </a>
                             );
                         })}

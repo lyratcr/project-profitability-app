@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactElement } from "react";
+import { useEffect, useId, useState, type ReactElement, type ReactNode } from "react";
 import { HelpCircle, X } from "lucide-react";
 import { formatValue } from "@microsoft/fabric-visuals-core";
 import { signedChange } from "@/lib/change";
@@ -17,6 +17,8 @@ interface RevenueProjectionProps {
     weeks: QueryResult;
     /** One project (the sentence says "the project") or several ("these projects"). */
     single: boolean;
+    /** The act 4 Revenue | Hours toggle (Ion, 2026-12-08), in the card head next to the "?". */
+    toggle?: ReactNode;
 }
 
 /**
@@ -24,7 +26,7 @@ interface RevenueProjectionProps {
  * weeks ahead, in dollars, against the SOW: will the project go over or fall short? T&M projects only. Tiles, a
  * cumulative chart and one sentence, all from the `_app\Revenue Projection` measures (docs/08_app_measures.md § 22).
  */
-export function RevenueProjection({ summary, weeks, single }: RevenueProjectionProps): ReactElement {
+export function RevenueProjection({ summary, weeks, single, toggle }: RevenueProjectionProps): ReactElement {
     const [helpOpen, setHelpOpen] = useState(false);
     const helpId = useId();
     return (
@@ -32,17 +34,20 @@ export function RevenueProjection({ summary, weeks, single }: RevenueProjectionP
             title="Revenue to plan end"
             subtitle="T&M revenue billed in Project Ops so far, then the Backlog of the weeks ahead, against the SOW"
             aside={
-                <button
-                    type="button"
-                    className="ax-help-button"
-                    aria-expanded={helpOpen}
-                    aria-controls={helpId}
-                    aria-label={helpOpen ? "Close how this works" : "How this works"}
-                    title="How this works"
-                    onClick={() => setHelpOpen((open) => !open)}
-                >
-                    {helpOpen ? <X className="icon-size-200" aria-hidden="true" /> : <HelpCircle className="icon-size-200" aria-hidden="true" />}
-                </button>
+                <div className="ax-plan-end-aside flex min-w-0 items-start gap-2">
+                    {toggle}
+                    <button
+                        type="button"
+                        className="ax-help-button"
+                        aria-expanded={helpOpen}
+                        aria-controls={helpId}
+                        aria-label={helpOpen ? "Close how this works" : "How this works"}
+                        title="How this works"
+                        onClick={() => setHelpOpen((open) => !open)}
+                    >
+                        {helpOpen ? <X className="icon-size-200" aria-hidden="true" /> : <HelpCircle className="icon-size-200" aria-hidden="true" />}
+                    </button>
+                </div>
             }
         >
             {helpOpen && <ProjectionHelp id={helpId} onClose={() => setHelpOpen(false)} />}

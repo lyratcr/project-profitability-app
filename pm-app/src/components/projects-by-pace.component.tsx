@@ -1,53 +1,13 @@
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { formatValue } from "@microsoft/fabric-visuals-core";
-import type { QueryTable } from "@microsoft/rayfin-connector-fabric-semanticmodel";
-import { paceStory, type PaceStory, type PaceValues } from "@/lib/pace";
-import { parseModelDate } from "@/lib/plan-end";
-import { cell, numberCell } from "@/lib/query-table";
-import { AGGREGATE_ROWS, PACE_WEEKS, PROJECTS_FORMATS, projectsPaceByProjectColumns as c } from "@/queries/projects";
+import { PACE_STATUS, readPaceRows, type PaceRow as Row } from "@/lib/pace";
+import { AGGREGATE_ROWS, PACE_WEEKS, PROJECTS_FORMATS } from "@/queries/projects";
 import { AxCard } from "./ax/ax-card.component";
 import { QueryStates, type QueryResult } from "./query-states.component";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 const hours = (v: number | null) => (v === null ? "—" : String(formatValue(v, PROJECTS_FORMATS.hours)));
 const weeks = (v: number | null) => (v === null ? "—" : String(formatValue(Math.abs(v), "#,0")));
-
-/** Status of each story: the dot tone and a word, never colour alone. */
-const STORY: Record<PaceStory, { tone: "negative" | "positive" | "warning" | "info" | "none"; label: string }> = {
-    "runs-out-early": { tone: "negative", label: "Runs out early" },
-    "over-budget": { tone: "negative", label: "Over budget" },
-    lasts: { tone: "positive", label: "Lasts to plan end" },
-    "no-pace": { tone: "info", label: "No hours lately" },
-    "plan-ended": { tone: "warning", label: "Plan ended" },
-    "no-budget": { tone: "none", label: "Fixed Fee, no hours budget" },
-};
-
-interface Row {
-    key: string;
-    name: string;
-    pm: string | null;
-    values: PaceValues;
-    story: PaceStory;
-}
-
-function readRows(table: QueryTable): Row[] {
-    return table.rows.map((_, i) => {
-        const values: PaceValues = {
-            budget: numberCell(table, c.budget, i),
-            toDate: numberCell(table, c.toDate, i),
-            left: numberCell(table, c.left, i),
-            pace: numberCell(table, c.pace, i),
-            weeksToEnd: numberCell(table, c.weeksToEnd, i),
-            needed: numberCell(table, c.needed, i),
-            runout: parseModelDate(cell(table, c.runout, i)),
-            weeksBefore: numberCell(table, c.weeksBefore, i),
-            planEnd: parseModelDate(cell(table, c.planEnd, i)),
-        };
-        const key = String(cell(table, c.projectKey, i) ?? "");
-        const pm = cell(table, c.pm, i);
-        return { key, name: String(cell(table, c.projectName, i) ?? key), pm: typeof pm === "string" && pm.trim() !== "" ? pm.trim() : null, values, story: paceStory(values) };
-    });
-}
 
 /** What the "Before plan end" column says for one project. */
 function beforeEnd(row: Row): { text: string; className: string } {
@@ -70,6 +30,8 @@ interface ProjectsByPaceProps {
     result: QueryResult;
     /** Opens one project (sets the Project filter). */
     onPick: (projectKey: string) => void;
+    /** The act 4 Revenue | Hours toggle (Ion, 2026-12-08), in the card head. */
+    toggle?: ReactNode;
 }
 
 /**
@@ -77,16 +39,17 @@ interface ProjectsByPaceProps {
  * out earliest before plan end first (order from the model query). Every number is a `_app\Pace` measure
  * (docs/08_app_measures.md § 19); the status only reads their signs. Clicking a project opens it.
  */
-export function ProjectsByPace({ result, onPick }: ProjectsByPaceProps): ReactElement {
+export function ProjectsByPace({ result, onPick, toggle }: ProjectsByPaceProps): ReactElement {
     const [showAll, setShowAll] = useState(false);
     return (
         <AxCard
             title="Projects by pace"
             subtitle={`Hours budget (plan hours, Backlog, whole project life) vs the pace of the last ${PACE_WEEKS} complete weeks · the ones that run out earliest first · pick a project to open it`}
+            aside={toggle}
         >
             <QueryStates result={result} shape="table" title="Projects by pace" emptyMessage="No projects with hours or plan in this selection.">
                 {(table) => {
-                    const rows = readRows(table);
+                    const rows = readPaceRows(table);
                     const shown = showAll ? rows : rows.slice(0, AGGREGATE_ROWS);
                     return (
                         <>
@@ -106,7 +69,7 @@ export function ProjectsByPace({ result, onPick }: ProjectsByPaceProps): ReactEl
                                     </thead>
                                     <tbody>
                                         {shown.map((row) => {
-                                            const status = STORY[row.story];
+                                            const status = PACE_STATUS[row.story];
                                             const end = beforeEnd(row);
                                             return (
                                                 <tr key={row.key}>

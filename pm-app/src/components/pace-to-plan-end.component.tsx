@@ -1,11 +1,8 @@
-import { useEffect, useId, useState, type ReactElement } from "react";
+import { useEffect, useId, useState, type ReactElement, type ReactNode } from "react";
 import { HelpCircle, X } from "lucide-react";
 import { formatValue } from "@microsoft/fabric-visuals-core";
-import type { QueryTable } from "@microsoft/rayfin-connector-fabric-semanticmodel";
-import { paceStory, type PaceStory, type PaceValues } from "@/lib/pace";
-import { parseModelDate } from "@/lib/plan-end";
-import { cell, numberCell } from "@/lib/query-table";
-import { PACE_WEEKS, PROJECTS_FORMATS, projectsPaceColumns } from "@/queries/projects";
+import { paceStory, readPace, type PaceStory, type PaceValues } from "@/lib/pace";
+import { PACE_WEEKS, PROJECTS_FORMATS } from "@/queries/projects";
 import { AxCard } from "./ax/ax-card.component";
 import { PaceBurnUp } from "./pace-burn-up.component";
 import { QueryStates, type QueryResult } from "./query-states.component";
@@ -19,6 +16,8 @@ interface PaceToPlanEndProps {
     history: QueryResult;
     /** Last day of the pace window (last Saturday): "to date". */
     asOf: Date;
+    /** The act 4 Revenue | Hours toggle (Ion, 2026-12-08), in the card head next to the "?". */
+    toggle?: ReactNode;
 }
 
 /**
@@ -26,7 +25,7 @@ interface PaceToPlanEndProps {
  * hours budget last until the plan end? Tiles, a burn-up and one sentence, all from the `_app\Pace` measures
  * (docs/08_app_measures.md § 19). The "?" in the corner explains how it works (Ion, 2026-11-16).
  */
-export function PaceToPlanEnd({ pace, history, asOf }: PaceToPlanEndProps): ReactElement {
+export function PaceToPlanEnd({ pace, history, asOf, toggle }: PaceToPlanEndProps): ReactElement {
     const [helpOpen, setHelpOpen] = useState(false);
     const helpId = useId();
     return (
@@ -34,17 +33,20 @@ export function PaceToPlanEnd({ pace, history, asOf }: PaceToPlanEndProps): Reac
             title="Pace to plan end"
             subtitle={`Hours budget (plan hours, Backlog, whole project life) vs the pace of the last ${PACE_WEEKS} complete weeks · hours to ${dateFormat.format(asOf)}`}
             aside={
-                <button
-                    type="button"
-                    className="ax-help-button"
-                    aria-expanded={helpOpen}
-                    aria-controls={helpId}
-                    aria-label={helpOpen ? "Close how this works" : "How this works"}
-                    title="How this works"
-                    onClick={() => setHelpOpen((open) => !open)}
-                >
-                    {helpOpen ? <X className="icon-size-200" aria-hidden="true" /> : <HelpCircle className="icon-size-200" aria-hidden="true" />}
-                </button>
+                <div className="ax-plan-end-aside flex min-w-0 items-start gap-2">
+                    {toggle}
+                    <button
+                        type="button"
+                        className="ax-help-button"
+                        aria-expanded={helpOpen}
+                        aria-controls={helpId}
+                        aria-label={helpOpen ? "Close how this works" : "How this works"}
+                        title="How this works"
+                        onClick={() => setHelpOpen((open) => !open)}
+                    >
+                        {helpOpen ? <X className="icon-size-200" aria-hidden="true" /> : <HelpCircle className="icon-size-200" aria-hidden="true" />}
+                    </button>
+                </div>
             }
         >
             {helpOpen && <PaceHelp id={helpId} onClose={() => setHelpOpen(false)} />}
@@ -73,21 +75,6 @@ export function PaceToPlanEnd({ pace, history, asOf }: PaceToPlanEndProps): Reac
             </QueryStates>
         </AxCard>
     );
-}
-
-function readPace(table: QueryTable): PaceValues {
-    const c = projectsPaceColumns;
-    return {
-        budget: numberCell(table, c.budget),
-        toDate: numberCell(table, c.toDate),
-        left: numberCell(table, c.left),
-        pace: numberCell(table, c.pace),
-        weeksToEnd: numberCell(table, c.weeksToEnd),
-        needed: numberCell(table, c.needed),
-        runout: parseModelDate(cell(table, c.runout)),
-        weeksBefore: numberCell(table, c.weeksBefore),
-        planEnd: parseModelDate(cell(table, c.planEnd)),
-    };
 }
 
 function PaceTiles({ values, story }: { values: PaceValues; story: PaceStory }): ReactElement {

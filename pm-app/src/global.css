@@ -788,6 +788,22 @@ body {
 .ax-seg button { padding: 4px 12px; border-radius: var(--radius-pill); font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
 .ax-seg button[aria-pressed="true"] { background: var(--yellow-300); color: var(--grey-700); font-weight: 600; }
 .ax-seg button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+/* P6 matrix card (Ion, 2026-12-08): on a phone the vs Backlog | vs Synerion toggle and the legend don't fit next to the
+   title (the head is one row, the toggle overflowed the card): they go under it. */
+@media (width < 40rem) { .ax-card-head:has(> .ax-matrix-aside) { flex-wrap: wrap; } }
+/* P6 act 4 (Ion, 2026-12-08): Revenue | Hours toggle, each button with its view's answer (dot + words). The dot keeps a
+   ring so it reads on the gold of the pressed button. On a phone the toggle goes under the title, full width, and each
+   button puts its answer under its label. */
+.ax-seg-verdict button { display: inline-flex; align-items: center; gap: 8px; }
+.ax-seg-verdict .ax-seg-label { font-weight: 600; }
+.ax-seg-verdict .ax-seg-verdict-text { display: inline-flex; align-items: center; gap: 5px; }
+.ax-seg-verdict .ax-dot { box-shadow: 0 0 0 1.5px var(--surface); }
+@media (width < 40rem) {
+  .ax-card-head:has(> .ax-plan-end-aside), .ax-card-head:has(> .ax-seg-verdict) { flex-wrap: wrap; }
+  .ax-plan-end-aside { width: 100%; }
+  .ax-seg-verdict { flex: 1; border-radius: 16px; }
+  .ax-seg-verdict button { flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; border-radius: 13px; white-space: normal; text-align: left; }
+}
 
 
 /* Resource Allocation Gantt (build plan 6.17, mockup approved by Ion 2026-11-19). One row per person: the name column
@@ -903,3 +919,27 @@ body {
 .ax-status-chip.is-active { border-color: var(--yellow-500, var(--chart-1)); }
 .ax-status-chip:disabled { cursor: default; opacity: 0.6; }
 .ax-status-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* Page tabs (Ion, 2026-12-08): each the same width, label centred. Where the header has room they line up with the
+   page content (the filter box: main's max-w-7xl less its sm:px-8 padding), centred in the bar; below that width the
+   content would start under the app title, so they fill the space between the title and the theme button instead.
+   On a phone they keep their label width and the bar scrolls sideways, as before. */
+.ax-header-nav { flex: 1; min-width: 0; overflow-x: auto; }
+.ax-header-nav .ax-tabs { display: flex; width: 100%; }
+.ax-header-nav .ax-tab { flex: 1 1 0; justify-content: center; }
+.ax-header-nav-spacer { display: none; }
+@media (width >= 1860px) {
+  .ax-header-nav { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: calc(min(100%, 80rem) - 4rem); }
+  .ax-header-nav-spacer { display: block; }
+}
+
+/* Page tab icons (Ion, 2026-12-08): 16 px lucide line icons in the tab's own colour (muted, ink when active; the gold
+   underline still marks the page). On a phone every tab shows its icon only (the label stays for screen readers and in
+   the tooltip; the page title right below says where you are) and the bar's gaps are tighter, so the four tabs fit
+   without scrolling. */
+.ax-tab-icon { width: 16px; height: 16px; flex: none; stroke-width: 1.75; }
+@media (width < 40rem) {
+  .ax-header:has(.ax-header-nav) { gap: var(--space-3); padding: 0 var(--space-4); }
+  .ax-header-nav .ax-tab { flex: 0 0 auto; padding: 0 9px; }
+  .ax-header-nav .ax-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
