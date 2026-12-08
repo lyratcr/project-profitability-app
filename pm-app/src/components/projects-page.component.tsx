@@ -108,8 +108,9 @@ const REVENUE_MONTH_CELLS: Readonly<Record<string, CellRenderer>> = {
 
 const GLASS_TOKENS = ["yellow-100", "yellow-300", "yellow-500", "ink", "ink-muted", "surface", "positive", "negative", "blue-300"] as const;
 // The weekly trend's spec carries a tooltip with both series (VegaVisual's line crosshair would show only the plan),
-// and its one plan label is wider than a week's column (VegaVisual would cut it to "Pla…").
-const TREND_CAPABILITIES = { disableLineChartCrosshairTooltip: true, disableTextTruncation: true } as const;
+// and its one plan label is wider than a week's column (VegaVisual would cut it to "Pla…"). On a phone VegaVisual also cut
+// every week label to "…" (its band-width label limit, 2026-12-08 release check): the spec thins them instead (parity).
+const TREND_CAPABILITIES = { disableLineChartCrosshairTooltip: true, disableTextTruncation: true, disableDynamicAxisLabelOverlap: true } as const;
 
 const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
