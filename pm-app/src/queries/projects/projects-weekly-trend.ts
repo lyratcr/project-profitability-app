@@ -180,11 +180,6 @@ function weeklySpec(glass?: GlassBarColors, { plan = true, weeks = PROJECT_TREND
     } as unknown as VisualizationSpec;
 }
 
-/** True when some week in the result has T&M plan hours: otherwise the chart drops the budget line (`noPlanSpec`). */
-export function hasTrendPlan(table: QueryTable): boolean {
-    return table.rows.some((_, i) => (numberCell(table, projectsTrendColumns.plannedHours, i) ?? 0) > 0);
-}
-
 /**
  * `vegaLiteSpec` is the full chart (budget line, 12 weeks). `specFor(table)` picks the chart for a result: without the
  * budget line when it has no T&M plan, and padded when it has fewer weeks. Specs are cached, so a re-render hands the
@@ -204,4 +199,11 @@ export function projectsWeeklyTrend({ filters = [], glass }: { filters?: readonl
         return spec;
     };
     return { connection: "profitmodel", query: applyFilters(query, filters), columnMetadata: trendColumnMetadata, vegaLiteSpec: weeklySpec(glass), specFor } as const;
+}
+
+// After the factory on purpose: the template's validate:visual runs the first exported function of the file
+// (scripts/visual-input.mjs, findFactoryExport), so projectsWeeklyTrend must stay the first one.
+/** True when some week in the result has T&M plan hours: otherwise the chart drops the budget line (`noPlanSpec`). */
+export function hasTrendPlan(table: QueryTable): boolean {
+    return table.rows.some((_, i) => (numberCell(table, projectsTrendColumns.plannedHours, i) ?? 0) > 0);
 }
