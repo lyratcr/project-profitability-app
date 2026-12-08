@@ -1,13 +1,16 @@
 import type { VisualizationSpec } from "@microsoft/fabric-visuals";
+import type { QueryTable } from "@microsoft/rayfin-connector-fabric-semanticmodel";
 import { applyFilters } from "@/lib/filters";
+import { numberCell } from "@/lib/query-table";
 import type { ColumnMetadataMap } from "@/lib/to-data-table";
-import { trendSpec } from "@/queries/shared/trend-spec";
 import query from "./projects-weekly-trend.dax?raw";
 
 /** P6 weekly trend. `filters` = project + the 12-week window (`dateRangeArg` of `trendWindow(…, PROJECT_TREND_WEEKS)`). */
 export const projectsTrendColumns = {
     weekStart: "dim_calendar[start_of_week_sun]",
     hours: "[Hours]",
+    hoursFixedFee: "[HoursFixedFee]",
+    hoursOther: "[HoursOther]",
     plannedHours: "[PlannedHours]",
     variance: "[Variance]",
     posted: "[Posted]",
@@ -25,7 +28,9 @@ export const VARIANCE_FORMAT = "+#,0%;−#,0%;0%";
 export const trendColumnMetadata: ColumnMetadataMap = {
     [projectsTrendColumns.weekStart]: { name: "WeekStart", displayName: "Week starting" },
     [projectsTrendColumns.hours]: { name: "Hours", displayName: "Synerion hours", format: "#,0" },
-    [projectsTrendColumns.plannedHours]: { name: "PlannedHours", displayName: "Budget hours (Backlog)", format: "#,0" },
+    [projectsTrendColumns.hoursFixedFee]: { name: "HoursFixedFee", displayName: "Synerion hours, Fixed Fee projects", format: "#,0" },
+    [projectsTrendColumns.hoursOther]: { name: "HoursOther", displayName: "Synerion hours, T&M and other projects", format: "#,0" },
+    [projectsTrendColumns.plannedHours]: { name: "PlannedHours", displayName: "Budget hours (Backlog, T&M)", format: "#,0" },
     [projectsTrendColumns.billed]: { name: "Billed", displayName: "Billed in Project Ops", format: "#,0" },
     [projectsTrendColumns.variance]: { name: "Variance", displayName: "Project Ops vs Backlog", format: VARIANCE_FORMAT },
     [projectsTrendColumns.posted]: { name: "Posted", displayName: "Posted in Project Ops" },
@@ -34,117 +39,167 @@ export const trendColumnMetadata: ColumnMetadataMap = {
 };
 
 /**
- * Colours for the layered liquid glass trend (P6; Ion, 2026-11-07), read by the page from the design-system tokens so
- * the specs never hard-code a hex value.
+ * Colours for the weekly trend (P6), read by the page from the design-system tokens so the specs never hard-code a hex
+ * value.
  */
 export interface GlassBarColors {
-    /** `--yellow-100`, `--yellow-300`, `--yellow-500`: the gold bar gradient, top to bottom. */
+    /** `--yellow-100`, `--yellow-300`, `--yellow-500`: the gold scale. The bars use `base`, flat (Ion, 2026-12-08). */
     light: string;
     base: string;
     deep: string;
     /** `--ink`: the budget line, in front of the bars. */
     plan: string;
-    /** `--blue-300` (`--chart-2`): the Project Ops billed line (Ion, 2026-11-16). */
+    /** `--blue-300` (`--chart-2`): Project Ops billed hours (Ion, 2026-11-16). */
     billed: string;
-    /** `--ink-muted`: zero line and the labels in the variance panel. */
+    /** `--ink-muted`: secondary marks. */
     muted: string;
-    /** `--surface`: the 2px ring around points. */
+    /** `--surface`: the ring around the line's points. */
     ring: string;
-    /**
-     * Auxis status fills: `--positive` (green-500) when Project Ops is above the Backlog, `--negative` (red-500) when it
-     * is below (Ion, 2026-11-18, as Hours vs Backlog by month; was red over budget, green under). Dataviz palette check:
-     * normal-vision ΔE 26.7, CVD ΔE 17.5 in both themes; the red is 2.3:1 on the dark surface, relieved by the signed
-     * label on every point (README: status is never colour alone).
-     */
+    /** Auxis status fills `--positive` / `--negative`. */
     positive: string;
     negative: string;
 }
 
-/** Bar width in px: at most 24 (dataviz mark spec), leaving air between weeks. */
-export const TREND_BAR_SIZE = 22;
-
-/** Bars sit behind the budget line: translucent glass, so the line reads as the front layer. */
-const BAR_OPACITY = 0.82;
-
-/** Both charts reserve the same y-axis width, so their weeks line up one above the other. */
+/** Charts that sit under this one reserve the same y-axis width, so their weeks line up. */
 export const TREND_Y_AXIS_WIDTH = 46;
+
+/**
+ * Fixed Fee hours: a ghost of the same gold (faint fill, thin gold edge), since they have no weekly hour budget to compare
+ * with (Ion, 2026-12-08). A plain translucent gold read olive on the dark theme.
+ */
+const FIXED_FEE_FILL_OPACITY = 0.14;
+const FIXED_FEE_EDGE_OPACITY = 0.6;
+
+/**
+ * Tooltip text, the same on every mark of a week (Ion, 2026-12-08): the three series and Project Ops vs Backlog, said in
+ * words where there is no number (not posted yet, no T&M budget). Formatting only: every number is the query's. A model
+ * blank reaches the chart as NaN, so the checks use `isFinite`, not `isValid`.
+ */
+const TOOLTIP_TEXT = [
+    { calculate: "format(datum.Hours, ',.0f') + ' h'", as: "SynerionText" },
+    { calculate: "datum.HoursFixedFee > 0 ? format(datum.HoursFixedFee, ',.0f') + ' h' : '—'", as: "FixedFeeText" },
+    { calculate: "datum.Posted === 0 ? 'not posted yet' : isFinite(datum.Billed) ? format(datum.Billed, ',.0f') + ' h' : '—'", as: "BilledText" },
+    { calculate: "datum.PlannedHours > 0 ? format(datum.PlannedHours, ',.0f') + ' h' : '—'", as: "PlanText" },
+    {
+        calculate:
+            "datum.Posted === 0 ? 'not posted yet' : !isFinite(datum.Variance) ? 'no T&M budget' : abs(datum.Variance) < 0.005 ? '0%' : format(datum.Variance, '+,.0%')",
+        as: "VarianceText",
+    },
+];
 
 export const TREND_TOOLTIP = [
     { field: "Week", type: "ordinal", title: "Week starting" },
-    { field: "Hours", type: "quantitative", title: "Synerion hours", format: ",.0f" },
-    { field: "PlannedHours", type: "quantitative", title: "Budget hours (Backlog)", format: ",.0f" },
-    { field: "Billed", type: "quantitative", title: "Billed in Project Ops", format: ",.0f" },
-    { field: "Variance", type: "quantitative", title: "Project Ops vs Backlog", format: "+.0%" },
+    { field: "SynerionText", type: "nominal", title: "Synerion" },
+    { field: "FixedFeeText", type: "nominal", title: "· of which Fixed Fee" },
+    { field: "BilledText", type: "nominal", title: "Project Ops" },
+    { field: "PlanText", type: "nominal", title: "Backlog (T&M)" },
+    { field: "VarianceText", type: "nominal", title: "Project Ops vs Backlog" },
 ];
 
-type Layer = { mark: unknown; encoding: Record<string, unknown>; transform?: unknown[] };
+type Pair = "Synerion" | "Project Ops";
+
+/** Space between weeks and at the ends, as a share of a week's band. */
+const X_PADDING_INNER = 0.32;
+const X_PADDING_OUTER = 0.16;
 
 /**
- * Hours (bars, behind) vs budget (line, in front), one hours axis, in the query's week order (`sort: null`: VegaVisual's
- * layered marks order x labels alphabetically and ignore a sort by another field, log 2026-11-04). With `glass`: gold
- * glass bars at most 24px with 4px rounded tops, translucent; the budget as a 2.5px ink line with ringed points. Its
- * drop shadow is CSS on the rendered SVG (`.ax-trend-layered` in global.css): Vega-Lite has no shadows. The week
- * labels sit under the variance panel below, so this chart hides them.
+ * Weekly hours vs budget, option A (Ion, 2026-12-08; mockup approved the same day): per week a Synerion bar and a Project
+ * Ops bar side by side, flat colours, 3px rounded tops, and the T&M budget (Backlog) as a smooth dashed ink line in front.
+ * The Synerion bar is solid gold for T&M and other projects, with the hours of Fixed Fee projects (no weekly hour budget)
+ * on top as a gold ghost. A week Project Ops hasn't posted yet shows a dashed blue outline where its bar will be, as tall as
+ * the hours it will bill (the solid gold part). No variance panel: three series and one variance read ambiguous (Ion,
+ * 2026-12-08); Project Ops vs Backlog is in the tooltip. Weeks keep the query's order (`sort: null`: VegaVisual's layered
+ * marks order x labels alphabetically and ignore a sort by another field, log 2026-11-04). `plan: false` drops the budget
+ * line for a selection with no T&M plan in the window (Fixed Fee only), so it never reads as a flat zero. `weeks` = the
+ * rows in the result: with fewer than PROJECT_TREND_WEEKS (a new or closed project) the outer padding grows so each week
+ * keeps the width it has in a full chart, centred, instead of a few very wide bars.
  */
-function weeklySpec(glass?: GlassBarColors): VisualizationSpec {
-    const spec = trendSpec({ kind: "bars-line", x: "Week", xSort: "WeekKey", y: "Hours", line: "PlannedHours" }) as VisualizationSpec & {
-        encoding: { x: Record<string, unknown> };
+function weeklySpec(glass?: GlassBarColors, { plan = true, weeks = PROJECT_TREND_WEEKS }: { plan?: boolean; weeks?: number } = {}): VisualizationSpec {
+    const gold = glass?.base ?? "#ffcb05";
+    const blue = glass?.billed ?? "#14b1e7";
+    const ink = glass?.plan ?? "#272425";
+    const ring = glass?.ring ?? "#ffffff";
+    const x = {
+        field: "Week",
+        type: "ordinal",
+        sort: null,
+        title: null,
+        scale: { paddingInner: X_PADDING_INNER, paddingOuter: X_PADDING_OUTER + Math.max(0, PROJECT_TREND_WEEKS - weeks) / 2 },
+        axis: { labelAngle: 0, ticks: false, domain: false, labelPadding: 8 },
     };
-    (spec as Record<string, unknown>).background = "transparent";
-    spec.encoding.x.sort = null;
-    const layers = (spec as unknown as { layer: { layer: (Layer & { encoding: { y: Record<string, unknown> } })[] }[] }).layer;
-    // Points on the budget line: a Fixed Fee plan has one value a month, which a line alone doesn't draw.
-    layers[1].layer[0].mark = { type: "line", point: true };
-    // Both series are hours: one shared axis, so the bar and the line can be compared directly.
-    layers[0].layer[0].encoding.y.title = "Hours";
-    layers[1].layer[0].encoding.y.axis = null;
-    layers[1].layer[0].encoding.y.title = "Hours";
-    (spec as Record<string, unknown>).resolve = { scale: { y: "shared" } };
-    // Project Ops billed hours (Ion, 2026-11-16): a second line on the same hours axis, after the budget line.
-    const planLayer = layers[1].layer[0];
-    layers[1].layer.push({ mark: { type: "line", point: true }, encoding: { y: { ...planLayer.encoding.y, field: "Billed", axis: null } } });
-    for (const group of layers) for (const layer of group.layer) layer.encoding.tooltip = TREND_TOOLTIP;
-    if (glass) {
-        layers[0].layer[0].encoding.y.axis = { minExtent: TREND_Y_AXIS_WIDTH, maxExtent: TREND_Y_AXIS_WIDTH };
-        spec.encoding.x.axis = { labels: false, ticks: false, domain: false, title: null };
-        const bars = layers[0].layer as Layer[];
-        const shape = { type: "bar", size: TREND_BAR_SIZE, cornerRadiusTopLeft: 4, cornerRadiusTopRight: 4, opacity: BAR_OPACITY };
-        bars[0].mark = {
-            ...shape,
-            // Bottom to top: deep gold, brand gold, soft gold.
-            color: { gradient: "linear", x1: 0, y1: 1, x2: 0, y2: 0, stops: [{ offset: 0, color: glass.deep }, { offset: 0.45, color: glass.base }, { offset: 1, color: glass.light }] },
-        };
-        // Sheen: soft gold fading out across the left side of each bar.
-        bars.push({
+    // Synerion left, Project Ops right, a thin gap between them.
+    const pair = (group: Pair) => ({
+        transform: [{ calculate: `'${group}'`, as: "Pair" }],
+        xOffset: { field: "Pair", type: "nominal", scale: { domain: ["Synerion", "Project Ops"], paddingInner: 0.14 } },
+    });
+    // One shared hours axis; only the first layer draws it (the others' `axis: null` is merged away by the shared scale).
+    const axis = { minExtent: TREND_Y_AXIS_WIDTH, maxExtent: TREND_Y_AXIS_WIDTH, tickCount: 5, format: "~s", domain: false, ticks: false };
+    const y = (field: string, withAxis = false) => ({ field, type: "quantitative", title: "Hours", axis: withAxis ? axis : null });
+    const bar = { type: "bar", cornerRadiusTopLeft: 3, cornerRadiusTopRight: 3 };
+    const tooltip = TREND_TOOLTIP;
+    const synerion = pair("Synerion");
+    const ops = pair("Project Ops");
+    const layer: Record<string, unknown>[] = [
+        // The whole Synerion bar as a gold ghost; the solid part is drawn over its lower section next.
+        {
+            transform: synerion.transform,
+            mark: { ...bar, color: gold, fillOpacity: FIXED_FEE_FILL_OPACITY, stroke: gold, strokeOpacity: FIXED_FEE_EDGE_OPACITY, strokeWidth: 1 },
+            encoding: { x, xOffset: synerion.xOffset, y: y("Hours", true), tooltip },
+        },
+        { transform: synerion.transform, mark: { ...bar, color: gold }, encoding: { x, xOffset: synerion.xOffset, y: y("HoursOther"), tooltip } },
+        { transform: [...ops.transform, { filter: "isFinite(datum.Billed)" }], mark: { ...bar, color: blue }, encoding: { x, xOffset: ops.xOffset, y: y("Billed"), tooltip } },
+        {
+            transform: [...ops.transform, { filter: "datum.Posted === 0 && datum.HoursOther > 0" }],
+            mark: { ...bar, fillOpacity: 0, stroke: blue, strokeWidth: 1.5, strokeDash: [3, 3] },
+            encoding: { x, xOffset: ops.xOffset, y: y("HoursOther"), tooltip },
+        },
+    ];
+    if (plan)
+        layer.push({
+            // Smooth (Ion, 2026-12-08): monotone, so the curve passes through every week's value and never dips below 0.
+            // Dashed: the budget is a plan, an assumption (Ion, 2026-11-16).
             mark: {
-                ...shape,
-                opacity: 0.5,
-                color: { gradient: "linear", x1: 0, y1: 0, x2: 1, y2: 0, stops: [{ offset: 0, color: glass.light }, { offset: 0.35, color: "transparent" }, { offset: 1, color: "transparent" }] },
+                type: "line",
+                interpolate: "monotone",
+                color: ink,
+                strokeWidth: 2,
+                strokeDash: [6, 4],
+                strokeCap: "round",
+                point: { filled: true, color: ink, size: 36, stroke: ring, strokeWidth: 1.5 },
             },
-            encoding: { y: { ...(bars[0].encoding.y as Record<string, unknown>), axis: null }, tooltip: TREND_TOOLTIP },
+            encoding: { x, y: y("PlannedHours"), tooltip },
         });
-        layers[1].layer[0].mark = {
-            type: "line",
-            color: glass.plan,
-            strokeWidth: 2.5,
-            // Dashed: the budget is a plan, an assumption; what already happened (Project Ops) is solid (Ion, 2026-11-16).
-            strokeDash: [6, 4],
-            strokeCap: "round",
-            strokeJoin: "round",
-            point: { filled: true, color: glass.plan, size: 64, stroke: glass.ring, strokeWidth: 2 },
-        };
-        layers[1].layer[1].mark = {
-            type: "line",
-            color: glass.billed,
-            strokeWidth: 2.5,
-            strokeCap: "round",
-            strokeJoin: "round",
-            point: { filled: true, shape: "diamond", color: glass.billed, size: 70, stroke: glass.ring, strokeWidth: 2 },
-        };
-    }
-    return spec;
+    return {
+        $schema: "https://vega.github.io/schema/vega-lite/v6.json",
+        background: "transparent",
+        transform: TOOLTIP_TEXT,
+        layer,
+        resolve: { scale: { y: "shared" } },
+    } as unknown as VisualizationSpec;
 }
 
+/** True when some week in the result has T&M plan hours: otherwise the chart drops the budget line (`noPlanSpec`). */
+export function hasTrendPlan(table: QueryTable): boolean {
+    return table.rows.some((_, i) => (numberCell(table, projectsTrendColumns.plannedHours, i) ?? 0) > 0);
+}
+
+/**
+ * `vegaLiteSpec` is the full chart (budget line, 12 weeks). `specFor(table)` picks the chart for a result: without the
+ * budget line when it has no T&M plan, and padded when it has fewer weeks. Specs are cached, so a re-render hands the
+ * chart the same object and it doesn't redraw.
+ */
 export function projectsWeeklyTrend({ filters = [], glass }: { filters?: readonly string[]; glass?: GlassBarColors } = {}) {
-    return { connection: "profitmodel", query: applyFilters(query, filters), columnMetadata: trendColumnMetadata, vegaLiteSpec: weeklySpec(glass) } as const;
+    const cache = new Map<string, VisualizationSpec>();
+    const specFor = (table: QueryTable): VisualizationSpec => {
+        const plan = hasTrendPlan(table);
+        const weeks = Math.min(table.rows.length, PROJECT_TREND_WEEKS);
+        const key = `${plan}-${weeks}`;
+        let spec = cache.get(key);
+        if (!spec) {
+            spec = weeklySpec(glass, { plan, weeks });
+            cache.set(key, spec);
+        }
+        return spec;
+    };
+    return { connection: "profitmodel", query: applyFilters(query, filters), columnMetadata: trendColumnMetadata, vegaLiteSpec: weeklySpec(glass), specFor } as const;
 }

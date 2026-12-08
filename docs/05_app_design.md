@@ -107,6 +107,14 @@
 
 **Weekly trend (last 12 weeks):** Synerion hours (bars) vs planned hours (Backlog, line) and T&M hours billed in Project Ops (second line, Ion 2026-11-16) per week, with the current week marked as partial. No cards under it: the KPIs sit in two groups on top of the matrices, Project Ops vs budget (Backlog) and Project Ops vs Synerion, each showing its matrix's total row (Ion, 2026-11-16).
 
+**Redesign, option A (Ion, 2026-12-08; mockups approved the same day).** Like with like, flat and minimal:
+- Per week, two bars side by side: **Synerion** (gold) and **Project Ops** T&M billed hours (blue). Flat colours, 3px rounded tops, no gradient, sheen or bar shadow.
+- The Synerion bar is solid gold for T&M and other projects, with the hours of **Fixed Fee projects** on top in light gold (`Synerion Hours Fixed Fee_app`): they have no weekly hour budget.
+- The budget line is the **T&M plan only** (`Planned Hours T&M_app`), dashed ink with a smooth (monotone) curve. The Fixed Fee plan lands on the 1st of the month and is not Synerion hours (#26/#27); it made the line spike in aggregate views (ITO: ~600 h a week jumping to 7,600 h).
+- A week Project Ops hasn't posted yet: a dashed blue outline as tall as the solid gold part (the hours it will bill).
+- Selection with no T&M plan in the window (Fixed Fee only): no budget line, rather than a flat zero.
+- **No variance panel** (the lollipops are gone): three series and one variance read ambiguous. The tooltip shows Synerion, of which Fixed Fee, Project Ops, Backlog (T&M) and **Project Ops vs Backlog** (posted weeks only; "not posted yet" / "no T&M budget" in words). The variances by person or project stay in the two matrices.
+
 **Who logged time on this project (selected week):** person, `task_name`, `pay_category_description`, hours on the project, their total hours that week, `[Time Allocation %_app]`, and a flag column:
 - **"No hours this week"**: logged on this project in the previous 4 weeks but nothing in the selected week. Needs a model measure; proposed: `Hours Previous 4 Weeks_app` + `Missing This Week_app`.
 - **"Unmapped task"**: `task_name` = "Unmapped Task".

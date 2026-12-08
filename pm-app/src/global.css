@@ -226,16 +226,10 @@ body {
   background: var(--glass-sunken);
 }
 
-/* P6 weekly trend, layered (Ion, 2026-11-07). Vega-Lite has no shadows, so they go on the rendered SVG: the budget line
-   and its points float in front of the translucent glass bars; the variance lollipops get a softer one. */
-.ax-trend-layered g.mark-line path {
-  filter: drop-shadow(0 6px 6px var(--glass-line-shadow));
-}
-.ax-trend-layered g.mark-symbol path,
-.ax-trend-lollipop g.mark-symbol path {
-  filter: drop-shadow(0 3px 4px var(--glass-line-shadow));
-}
-.ax-trend-lollipop g.mark-rule line {
+/* P6 weekly trend (option A, Ion, 2026-12-08): flat bars; only the budget line and its points get a soft shadow so they
+   read in front of the bars. Vega-Lite has no shadows, so it goes on the rendered SVG. */
+.ax-trend-layered g.mark-line path,
+.ax-trend-layered g.mark-symbol path {
   filter: drop-shadow(0 2px 3px var(--glass-line-shadow));
 }
 

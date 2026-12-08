@@ -1406,3 +1406,39 @@ Unlike `Last Synerion Date_app` and `Last Revenue Date_app` (§ 24: the global i
 
 **Checked on the published model (2026-12-02), first as `DEFINE MEASURE`, then the created measures (same values):** PEP-402-06 (closed by its PM) 2025-01-17 / 2025-01-17, 640 h, SOW blank, Billed $0; CAT-401-01 2025-03-14 / 2025-03-14, Billed $21,451.67, SOW blank; GT-Securit (inactive) 2026-12-01 / blank, 1,082.83 h; KWP-401-01 (active) 2026-12-01 / 2026-11-27. The whole `projects-history.dax` ran with these and the existing measures (without the two new `dim_project` columns, which don't exist yet).
 
+## 26. Weekly hours vs budget, like with like (PM app, P6 weekly chart): CREATED 2026-12-08
+
+Ion approved the two measures ("Yes, create them", 2026-12-08) after the option A mockups; created on the published model with the Power BI modeling MCP (state valid) and exported to `model/definition`. Why: in aggregate views the chart compared all Synerion hours with a Backlog line that included the Fixed Fee plan, posted on the 1st of the month in quantities that are not Synerion hours (#26/#27). In the whole company about 82% of Synerion hours (week of 2026-11-22) are on projects with a Fixed Fee plan.
+
+### Planned Hours T&M_app
+
+Plan (Backlog) hours of the T&M lines only: the same lines `Billed Hours by Person_app` counts in Project Ops. By line, not by project, so the 3 projects with both T&M and Fixed Fee plan keep their T&M part. Folder `_app\Hours` · format `#,0`.
+
+```dax
+CALCULATE ( [Planned Hours_app], KEEPFILTERS ( fact_revenue_metrics[revenue_type] = "T&M" ) )
+```
+
+### Synerion Hours Fixed Fee_app
+
+Synerion hours of projects with a Fixed Fee plan (any Backlog Fixed Fee row, the rule of `Hours Budget_app` and `Matrix Hours_app`). Synerion hours carry no revenue type, so this one goes by project. Folder `_app\Hours` · format `#,0`.
+
+```dax
+VAR _fixedFee =
+    CALCULATETABLE (
+        VALUES ( fact_revenue_metrics[project_key] ),
+        REMOVEFILTERS ( dim_calendar ),
+        fact_revenue_metrics[scenario] = "Backlog",
+        fact_revenue_metrics[revenue_type] = "Fixed Fee"
+    )
+RETURN
+    CALCULATE ( [Synerion Hours_app], KEEPFILTERS ( TREATAS ( _fixedFee, fact_profitability_metrics[project_key] ) ) )
+```
+
+**Checked on the published model (2026-12-08), first as `DEFINE MEASURE`, then the created measures (same values), each against a plain `SUM`:**
+
+| Scope | Planned Hours T&M_app | SUM T&M Backlog `hours_quantity` | Synerion Hours Fixed Fee_app | SUM `worked_hours`, Fixed Fee keys | Synerion Hours_app |
+|---|---|---|---|---|---|
+| ITO (project L1), November 2026 | 512 | 512 | 46,117 | 46,117 | 57,454 |
+| All projects, week of 2026-11-22 | 4,663 | 4,663 | 49,937 | 49,937 | 60,969 |
+
+Projects with Backlog: 118 with a Fixed Fee plan, 135 with a T&M plan, 3 with both.
