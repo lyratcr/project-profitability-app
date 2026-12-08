@@ -13,6 +13,11 @@ const layers = (spec: unknown) => (spec as { layer: Layer[] }).layer;
 const code = (q: string) => q.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
 
 describe("projectsWeeklyTrend (option A, Ion, 2026-12-08)", () => {
+    it("is the module's first exported function, the one the template's validate:visual runs", async () => {
+        const mod = await import("./projects-weekly-trend");
+        expect(Object.entries(mod).find(([, value]) => typeof value === "function")?.[0]).toBe("projectsWeeklyTrend");
+    });
+
     it("compares like with like: Synerion split by Fixed Fee, the T&M plan as the budget, T&M billed in Project Ops", () => {
         const q = code(projectsWeeklyTrend({ glass }).query);
         expect(q).toContain("[Synerion Hours Fixed Fee_app]");
