@@ -37,7 +37,7 @@ ADDCOLUMNS (
                 NOT ISBLANK ( [Synerion Hours_app] ) || NOT ISBLANK ( [Planned Hours T&M_app] ),
                 COALESCE ( [Planned Hours T&M_app], 0 )
             ),
-        // Tooltip only (Ion, 2026-12-08): hours billed in Project Ops (Actual, T&M) vs the T&M plan (Backlog). Only weeks
+        // Tooltip only (Ion, 2026-12-08): hours in Project Ops (Actual, any revenue type) vs the T&M plan (Backlog). Only weeks
         // the integration has posted (week Sunday on or before Last Revenue Date_app): a later week has no Project Ops
         // hours yet, which is not −100%. +100% with billed hours and no plan, as Hours vs Plan Variance %_app.
         "Variance",
@@ -55,7 +55,7 @@ ADDCOLUMNS (
                 NOT ISBLANK ( [Synerion Hours_app] ) || NOT ISBLANK ( [Planned Hours T&M_app] ),
                 IF ( MAX ( dim_calendar[start_of_week_sun] ) <= _cutoff, 1, 0 )
             ),
-        // T&M hours billed in Project Ops (Actual scenario); blank for weeks the integration hasn't posted yet and for
+        // Hours in Project Ops (Actual scenario, any revenue type: month-end adjustments included, Ion 2026-12-08); blank for weeks the integration hasn't posted yet and for
         // Fixed Fee projects (no hours of work in Project Ops).
         "Billed", [Billed Hours by Person_app]
     ),

@@ -1,4 +1,4 @@
-// P6 reconciliation matrix, the total row: Project Ops billed T&M hours vs Synerion hours in integrated weeks, per
+// P6 reconciliation matrix, the total row: Project Ops Actual hours (any revenue type) vs Synerion hours in integrated weeks, per
 // Sunday-Saturday week and over the window (IsWeekTotal = 1), for the projects in scope.
 EVALUATE
 SUMMARIZECOLUMNS (

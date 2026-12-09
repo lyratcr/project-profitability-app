@@ -1,5 +1,5 @@
 // P6 reconciliation matrix, aggregated view: one row per project in scope and week (plus each project's window total),
-// Project Ops billed T&M hours vs Synerion hours in integrated weeks. Same columns as the project x week matrix.
+// Project Ops Actual hours (any revenue type) vs Synerion hours in integrated weeks. Same columns as the project x week matrix.
 EVALUATE
 FILTER (
     SUMMARIZECOLUMNS (
