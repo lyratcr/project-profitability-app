@@ -98,6 +98,9 @@ export const TREND_TOOLTIP = [
 
 type Pair = "Synerion" | "Project Ops";
 
+/** Area of the Backlog line's points, in square pixels (Vega-Lite `size`): 8 px across. */
+const BACKLOG_POINT_SIZE = 64;
+
 /** Space between weeks and at the ends, as a share of a week's band. */
 const X_PADDING_INNER = 0.32;
 const X_PADDING_OUTER = 0.16;
@@ -178,7 +181,8 @@ function weeklySpec(
                 strokeWidth: 2,
                 strokeDash: [6, 4],
                 strokeCap: "round",
-                point: { filled: true, color: ink, size: 36, stroke: ring, strokeWidth: 1.5 },
+                // 64 (8 px across, was 36): Ion, 2026-12-08, the points were hard to see.
+                point: { filled: true, color: ink, size: BACKLOG_POINT_SIZE, stroke: ring, strokeWidth: 1.5 },
             },
             encoding: { x, y: y("PlannedHours"), tooltip },
         });

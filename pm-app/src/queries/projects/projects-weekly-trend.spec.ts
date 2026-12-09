@@ -50,6 +50,8 @@ describe("projectsWeeklyTrend (option A, Ion, 2026-12-08)", () => {
         expect(line?.encoding.y.field).toBe("PlannedHours");
         expect(line?.mark.interpolate).toBe("monotone");
         expect(line?.mark.strokeDash).toEqual([6, 4]);
+        // Points 8 px across, ringed (Ion, 2026-12-08: the 6 px ones were hard to see).
+        expect((line?.mark as unknown as { point: { size: number } }).point.size).toBe(64);
     });
 
     it("puts Project Ops vs Backlog in the tooltip, in words when there is no number", () => {

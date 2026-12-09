@@ -802,9 +802,11 @@ export function TrendLegend({ series }: { series?: TrendSeries }): ReactElement 
             )}
             {plan && (
                 <li className="flex items-center gap-2">
-                    {/* Dashed: the budget is a plan (Ion, 2026-11-16). */}
+                    {/* Dashed: the budget is a plan (Ion, 2026-11-16). With a point ringed in the card's surface, as on the
+                        chart's line (Ion, 2026-12-08). */}
                     <svg aria-hidden="true" width="26" height="10" viewBox="0 0 26 10" className="shrink-0 overflow-visible">
                         <path d="M0 7 C 8 7, 9 3, 13 3 S 19 6, 26 5" fill="none" stroke="var(--ink)" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
+                        <circle data-testid="legend-backlog-point" cx="13" cy="3" r="3.25" fill="var(--ink)" stroke="var(--surface)" strokeWidth="1.25" />
                     </svg>
                     Backlog (T&amp;M)
                 </li>
