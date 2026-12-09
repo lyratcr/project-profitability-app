@@ -553,6 +553,16 @@ body {
   height: 34px;
   border: 2px solid var(--yellow-500, var(--chart-1));
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+/* Employee photo inside the circle (hr.employee_photos, 96x96, 2026-12-09): fills it, cropped to the circle. */
+.ax-user-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 /* Christmas on the header (Ion, 2026-12-08, mockup version 2; lib/season.ts): snow with drips on the app name, a

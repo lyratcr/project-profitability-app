@@ -1477,3 +1477,21 @@ RETURN
 | All projects, week of 2026-11-22 | 4,663 | 4,663 | 49,937 | 49,937 | 60,969 |
 
 Projects with Backlog: 118 with a Fixed Fee plan, 135 with a T&M plan, 3 with both.
+
+## 27. Employee photo in the PM app avatar: APPLIED 2026-12-09
+
+Ion approved this on 2026-12-09 ("Yes, apply it"). Alejandro loaded the employee photos into the Corp lakehouse (`hr.employee_photos`).
+
+- **Source:** `hr.employee_photos`, one row per UPN (lowercase `@auxis.com`, the same as `USERPRINCIPALNAME()`). Columns `upn`, `photo_data_uri`, `has_photo`, `photo_size`, `loaded_at_utc`. The photo is a 96x96 image as a ready `data:image/jpeg;base64,...` URI (one PNG); `photo_data_uri` is NULL exactly when `has_photo` = 0 (checked on Ion's 100-row sample).
+- **Model:** `employee_photos_app`, a hidden Direct Lake table (`schemaName: hr`, `entityName: employee_photos`) with only `upn` and `photo_data_uri` (hidden), no relationships. `has_photo` is left out: a blank URI says the same, and its Delta type wasn't known, and a wrong type would break Direct Lake framing. Both roles filter it with `[upn] = LOWER ( USERPRINCIPALNAME () )`: `Project access_app` and also `All company_app` (which otherwise has no filter), so even executives read only their own photo. Photos are HR data.
+- **App query** (`pm-app/src/queries/shell/user-photo.dax`), separate from the profile so a missing photo never hides the name:
+  ```dax
+  EVALUATE SELECTCOLUMNS ( FILTER ( employee_photos_app, employee_photos_app[upn] = LOWER ( USERPRINCIPALNAME () ) && NOT ISBLANK ( employee_photos_app[photo_data_uri] ) ), "Photo", employee_photos_app[photo_data_uri] )
+  ```
+- **App:** the avatar shows the photo only for a base64 `data:image/(jpeg|png|webp|gif)` value (`pm-app/src/lib/photo-uri.ts`); otherwise, while it loads, or if the image fails to load, the initials.
+
+**Checked on the published model (2026-12-09):**
+- 1,721 rows, 1,721 distinct UPNs, none with capitals, all of them in `app_user_profile_app` (2,580 profiles).
+- 754 with a photo: 753 JPEG and 1 PNG, every base64 body whole (length a multiple of 4). Longest value 30,314 characters (the PNG), under the Direct Lake string limit of about 32,000; the JPEGs are all under 10,000.
+- `All company_app` impersonating Adan Rivera: 1 photo row (his own, JPEG, 4,683 characters), 324 projects (unchanged). `Project access_app` on an identity without a photo (`powerbi@auxis.com`): 0 rows. The app query as Adan returns his photo.
+- The live Fabric App loads a `data:image/jpeg` image with no Content Security Policy block (2026-12-09).
