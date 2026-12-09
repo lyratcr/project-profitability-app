@@ -558,20 +558,39 @@ body {
 /* Christmas on the header (Ion, 2026-12-08, mockup version 2; lib/season.ts): snow with drips on the app name, a
    snowflake before it, a Santa hat on the right of the user circle. The snow is white with a very thin blue-grey outline (Ion) so its edge and drips stand out; on the light theme a soft
    blue glow (the page's blue orb) sits behind the name so the white snow reads; the bar keeps its colour (Ion, 2026-12-08). */
-.ax-season-snow {
+/* The snow is a layer with fixed-size rounded corners plus drips anchored in the text: one in each space between
+   words and one on the "m" of Performance, so no drip blends into a letter (Ion, mockup B, 2026-12-08). Sizes in em,
+   so they follow the title's font size. */
+.ax-season-name { position: relative; display: inline-block; white-space: nowrap; }
+.ax-season-cap {
   position: absolute;
-  left: -5px;
-  right: -5px;
-  top: -9px;
-  width: calc(100% + 10px);
-  height: 16px;
+  /* Wide enough that the corner drops hang clear of the first and last letters (Ion). */
+  left: -0.62em;
+  right: -0.62em;
+  top: -0.62em;
+  height: 1.47em;
+  display: flex;
   pointer-events: none;
-  fill: #ffffff;
-  stroke: #b3c3d1;
-  stroke-width: 0.6;
-  vector-effect: non-scaling-stroke;
 }
-[data-theme="dark"] .ax-season-snow { fill: #ffffff; stroke: #9fb4c6; }
+.ax-season-cap svg { display: block; height: 100%; overflow: visible; }
+/* The corners overlap the middle a little and sit on top, so no seam shows where the pieces meet. */
+.ax-season-corner { position: relative; z-index: 1; flex: none; width: 0.93em; }
+.ax-season-corner-right { transform: scaleX(-1); }
+.ax-season-body { flex: 1; min-width: 0; margin: 0 -0.12em; }
+.ax-season-anchor { position: relative; }
+.ax-season-drip {
+  position: absolute;
+  left: 50%;
+  top: 0.12em;
+  width: 0.42em;
+  height: 0.26em;
+  transform: translateX(-50%);
+  overflow: visible;
+  pointer-events: none;
+}
+.ax-season-fill { fill: #ffffff; }
+.ax-season-line { fill: none; stroke: #b3c3d1; stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+[data-theme="dark"] .ax-season-line { stroke: #9fb4c6; }
 .ax-season-flake { color: #8fb8d8; flex-shrink: 0; }
 [data-theme="dark"] .ax-season-flake { color: #cfe3f2; }
 .ax-season-hat {

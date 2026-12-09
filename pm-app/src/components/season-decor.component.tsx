@@ -1,14 +1,84 @@
-import type { ReactElement } from "react";
+import { Fragment, type ReactElement, type ReactNode } from "react";
 
 /**
- * Christmas header decorations (Ion, 2026-12-08, mockup version 2): a layer of snow with three drips resting on the app
- * name, and a Santa hat on the right of the user circle. Decorative SVG only (aria-hidden), styled in global.css.
+ * Christmas header decorations (Ion, 2026-12-08). Decorative SVG only (aria-hidden), styled in global.css.
+ *
+ * The snow on the app name is three pieces: a layer with fixed-size rounded corners that hang a little over each end
+ * (so they never stretch with the text), and separate drips anchored in the text, so a drip never blends into a letter:
+ * one in each space between words and one on the lowercase "m" of "Performance" (Ion's pick, mockup version B). The drips
+ * are short, as in the first version: a longer drip reached the letters at the real size (Ion).
  */
-export function SnowCap(): ReactElement {
+const CORNER = "M14 3 Q7 2 4 4 Q0 6 1 11 Q1.5 16 3.5 18 Q5.5 20 7 17.5 Q8 14.5 10 13 Q12 12 14 12";
+const BODY_TOP = "M0 3 Q8 1 16 3 Q25 0 34 3 Q43 1 52 3 Q61 0 70 3 Q79 1 88 3 Q95 1 100 3";
+const DRIP = "M10 0 Q8 0 7.5 2.5 Q7 5.6 5 5.6 Q3 5.6 2.5 2.5 Q2 0 0 0";
+
+/** Letters that carry a drip, by word: the lowercase "m" of "Performance" (Ion, 2026-12-08). */
+const LETTER_DRIPS: Readonly<Record<string, number>> = { Performance: 6 };
+
+function Corner({ side }: { side: "left" | "right" }): ReactElement {
     return (
-        <svg className="ax-season-snow" viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true" data-testid="season-snow">
-            <path d="M0 14 Q0 3 10 4 Q20 -1 32 4 Q44 0 56 3 Q70 -1 82 4 Q96 0 108 3 Q122 -1 134 4 Q148 0 160 3 Q174 -1 186 4 Q199 3 200 14 L200 15 Q190 15 186 15 Q183 15 182 19 Q180 20 178 18 Q177 15 170 15 L104 15 Q100 15 99 18 Q97 20 95 17 Q94 15 88 15 L36 15 Q32 15 31 19 Q29 20 27 18 Q26 15 20 15 L0 15 Z" />
+        <svg className={`ax-season-corner ax-season-corner-${side}`} viewBox="0 0 14 22" aria-hidden="true">
+            <path className="ax-season-fill" d={`${CORNER} Z`} />
+            <path className="ax-season-line" d={CORNER} />
         </svg>
+    );
+}
+
+function Drip(): ReactElement {
+    return (
+        <svg className="ax-season-drip" viewBox="0 0 10 6" aria-hidden="true" data-testid="season-drip">
+            <path className="ax-season-fill" d={`M0 -0.6 L10 -0.6 L10 0 ${DRIP.slice(1)} Z`} />
+            <path className="ax-season-line" d={DRIP} />
+        </svg>
+    );
+}
+
+/** The snow layer over the whole name, with its two corners. */
+function SnowCap(): ReactElement {
+    return (
+        <span className="ax-season-cap" aria-hidden="true" data-testid="season-snow">
+            <Corner side="left" />
+            <svg className="ax-season-body" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
+                <path className="ax-season-fill" d={`${BODY_TOP} L100 12 L0 12 Z`} />
+                <path className="ax-season-line" d={`${BODY_TOP} M0 12 L100 12`} />
+            </svg>
+            <Corner side="right" />
+        </span>
+    );
+}
+
+function word(text: string): ReactNode {
+    const at = LETTER_DRIPS[text];
+    if (at === undefined) return text;
+    return (
+        <>
+            {text.slice(0, at)}
+            <span className="ax-season-anchor">
+                {text[at]}
+                <Drip />
+            </span>
+            {text.slice(at + 1)}
+        </>
+    );
+}
+
+/** The app name under snow: the same text, with a drip in each space between words and on the chosen letters. */
+export function SnowyName({ name }: { name: string }): ReactElement {
+    return (
+        <span className="ax-season-name">
+            <SnowCap />
+            {name.split(" ").map((part, i) => (
+                <Fragment key={i}>
+                    {i > 0 && (
+                        <span className="ax-season-anchor">
+                            {" "}
+                            <Drip />
+                        </span>
+                    )}
+                    {word(part)}
+                </Fragment>
+            ))}
+        </span>
     );
 }
 

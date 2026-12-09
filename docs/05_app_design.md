@@ -18,7 +18,7 @@
 
 | Season | Dates (both included, every year) | Decoration | Status |
 |---|---|---|---|
-| Christmas | December 1 – January 6 | Snowflake before the app name, a layer of snow with three drips resting on it (mockup version 2), a Santa hat on the right of the user circle. The snow is white with a very thin blue-grey outline so its edge and drips stand out; on the light theme a soft blue glow, like the page's blue background orb, sits behind the app name so the white snow reads; the bar keeps its usual colour. The app name is hidden on phones, so there only the hat shows | Built 2026-12-08 |
+| Christmas | December 1 – January 6 | Snowflake before the app name, a layer of snow resting on it (mockup version 2) whose corners end in small rounded drops that hang over each end, with drips where they can't blend into a letter: one in each space between words and one on the lowercase "m" of Performance (Ion, 2026-12-08), a Santa hat on the right of the user circle. The snow is white with a very thin blue-grey outline so its edge and drips stand out; on the light theme a soft blue glow, like the page's blue background orb, sits behind the app name so the white snow reads; the bar keeps its usual colour. The app name is hidden on phones, so there only the hat shows | Built 2026-12-08 |
 
 - **Global filters → DAX:**
 
