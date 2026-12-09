@@ -362,7 +362,7 @@ export function projectsPaceByProject({ filters = [] }: ProjectsParams = {}) {
     return { connection: CONNECTION, query: applyFilters(paceByProjectQuery, filters) } as const;
 }
 
-/** Last day of T&M hours billed in Project Ops (the integration): matrix weeks up to it use Project Ops hours. */
+/** Last day of hours billed in Project Ops (the integration): matrix weeks up to it use Project Ops hours. */
 export const BILLED_THROUGH_COLUMN = "[BilledThrough]";
 
 export function projectsBilledThrough() {

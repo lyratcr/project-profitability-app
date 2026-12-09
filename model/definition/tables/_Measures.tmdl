@@ -1635,7 +1635,7 @@ table _Measures
 		displayFolder: _app\Pace
 		lineageTag: 277d0e29-86ed-4f19-a9e4-12811855b586
 
-	/// ADDED 2026-11-16 (Fabric app): P6 matrix hours. Per Sunday-Saturday week: weeks starting on or before the last T&M actual date (the Project Ops integration) use the T&M hours billed in Project Ops (per person through the Auxis ID), except Fixed Fee projects (any Backlog Fixed Fee row), which keep Synerion hours; later weeks, the current week included, use Synerion hours.
+	/// FIXED 2026-12-08 (Fabric app): Project Ops hours are every Actual row of any revenue type (T&M, Rev Rec, Manual Adjustment...), so the app ties to fact_financials_unified; it counted T&M only and left out Rev Rec projects such as MOS-401-09 (Ion). ADDED 2026-11-16: P6 matrix hours. Per Sunday-Saturday week: weeks starting on or before the last T&M actual date (the Project Ops integration) use the hours in Project Ops (per person through the Auxis ID), except Fixed Fee projects (any Backlog Fixed Fee row), which keep Synerion hours; later weeks, the current week included, use Synerion hours.
 	measure 'Matrix Hours_app' =
 			VAR _cutoff = [Last Revenue Date_app]
 			VAR _fixedFee = CALCULATETABLE ( VALUES ( fact_revenue_metrics[project_key] ), REMOVEFILTERS ( dim_calendar ), fact_revenue_metrics[scenario] = "Backlog", fact_revenue_metrics[revenue_type] = "Fixed Fee" )
@@ -1644,7 +1644,7 @@ table _Measures
 			        VALUES ( dim_calendar[start_of_week_sun] ),
 			        VAR _week = dim_calendar[start_of_week_sun]
 			        VAR _ff = CALCULATE ( [Synerion Hours_app], KEEPFILTERS ( TREATAS ( _fixedFee, fact_profitability_metrics[project_key] ) ) )
-			        VAR _billed = CALCULATE ( SUM ( fact_revenue_metrics[hours_quantity] ), fact_revenue_metrics[scenario] = "Actual", fact_revenue_metrics[revenue_type] = "T&M", USERELATIONSHIP ( fact_revenue_metrics[employee_number], dim_employee[employee_number] ), KEEPFILTERS ( NOT fact_revenue_metrics[project_key] IN _fixedFee ) )
+			        VAR _billed = CALCULATE ( SUM ( fact_revenue_metrics[hours_quantity] ), fact_revenue_metrics[scenario] = "Actual", USERELATIONSHIP ( fact_revenue_metrics[employee_number], dim_employee[employee_number] ), KEEPFILTERS ( NOT fact_revenue_metrics[project_key] IN _fixedFee ) )
 			        RETURN IF ( _week <= _cutoff, IF ( NOT ISBLANK ( _ff ) || NOT ISBLANK ( _billed ), COALESCE ( _ff, 0 ) + COALESCE ( _billed, 0 ) ), CALCULATE ( [Synerion Hours_app] ) )
 			    )
 		formatString: #,0
@@ -1669,8 +1669,10 @@ table _Measures
 		displayFolder: _app\Projects
 		lineageTag: 00fbabdd-ed4d-4013-b5ee-92127a548754
 
-	/// ADDED 2026-11-16 (Fabric app): T&M hours billed in Project Ops (Actual scenario), per person through the Auxis ID (inactive employee_number relationship). P6 reconciliation matrix.
-	measure 'Billed Hours by Person_app' = CALCULATE ( SUM ( fact_revenue_metrics[hours_quantity] ), fact_revenue_metrics[scenario] = "Actual", fact_revenue_metrics[revenue_type] = "T&M", USERELATIONSHIP ( fact_revenue_metrics[employee_number], dim_employee[employee_number] ) )
+	/// FIXED 2026-12-08 (Fabric app): every Actual row of any revenue type (T&M, Rev Rec, Manual Adjustment...), so the app ties to fact_financials_unified (Ion); Fixed Fee projects (any Backlog Fixed Fee row) are left out, their Actuals are units with no person. ADDED 2026-11-16: hours in Project Ops (Actual scenario), per person through the Auxis ID (inactive employee_number relationship). P6 reconciliation matrix and weekly chart.
+	measure 'Billed Hours by Person_app' =
+			VAR _fixedFee = CALCULATETABLE ( VALUES ( fact_revenue_metrics[project_key] ), REMOVEFILTERS ( dim_calendar ), fact_revenue_metrics[scenario] = "Backlog", fact_revenue_metrics[revenue_type] = "Fixed Fee" )
+			RETURN CALCULATE ( SUM ( fact_revenue_metrics[hours_quantity] ), fact_revenue_metrics[scenario] = "Actual", USERELATIONSHIP ( fact_revenue_metrics[employee_number], dim_employee[employee_number] ), KEEPFILTERS ( NOT fact_revenue_metrics[project_key] IN _fixedFee ) )
 		formatString: #,0
 		displayFolder: _app\Projects
 		lineageTag: 39df9c3f-cd51-4ff8-a0d5-3ceb9e492ab4

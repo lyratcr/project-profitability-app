@@ -226,7 +226,7 @@ export function hasTrendPlan(table: QueryTable): boolean {
 }
 
 /**
- * True when some week has a Project Ops bar: T&M hours billed, or T&M hours (the solid gold part) waiting for a week not
+ * True when some week has a Project Ops bar: Actual hours in Project Ops (any revenue type), or T&M hours (the solid gold part) waiting for a week not
  * posted yet. A Fixed Fee project has neither (Project Ops has no hours of work for it), so its Synerion bars stand alone.
  */
 export function hasProjectOpsBars(table: QueryTable): boolean {

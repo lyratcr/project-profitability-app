@@ -18,7 +18,7 @@ describe("projectsWeeklyTrend (option A, Ion, 2026-12-08)", () => {
         expect(Object.entries(mod).find(([, value]) => typeof value === "function")?.[0]).toBe("projectsWeeklyTrend");
     });
 
-    it("compares like with like: Synerion split by Fixed Fee, the T&M plan as the budget, T&M billed in Project Ops", () => {
+    it("compares like with like: Synerion split by Fixed Fee, the T&M plan as the budget, every Actual hour in Project Ops", () => {
         const q = code(projectsWeeklyTrend({ glass }).query);
         expect(q).toContain("[Synerion Hours Fixed Fee_app]");
         expect(q).toContain("[Planned Hours T&M_app]");

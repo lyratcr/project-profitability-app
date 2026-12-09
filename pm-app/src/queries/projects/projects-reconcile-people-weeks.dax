@@ -1,4 +1,4 @@
-// P6 reconciliation matrix (Ion, 2026-11-16): per person and Sunday-Saturday week, the T&M hours billed in Project Ops
+// P6 reconciliation matrix (Ion, 2026-11-16): per person and Sunday-Saturday week, the Actual hours in Project Ops (any revenue type, 2026-12-08)
 // vs the Synerion hours, in the weeks the integration has posted (docs/08_app_measures.md § 21), plus each person's
 // total over the window (IsWeekTotal = 1). Same column names as the budget matrix, so the app lays it out the same
 // way: Hours = Project Ops, PlannedHours = Synerion, Diff = Project Ops - Synerion, Variance = Diff / Synerion.

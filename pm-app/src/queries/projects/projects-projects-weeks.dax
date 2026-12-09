@@ -1,7 +1,7 @@
 // P6 aggregated view (Ion, 2026-11-16): the project x week matrix when several projects are in scope. Per project and
 // Sunday-Saturday week, Synerion hours vs the project's plan (Backlog), the difference and the variance %, plus each
 // project's total over the window (IsWeekTotal = 1). Same measures as the project row of the people x week matrix.
-// Hours (Ion, 2026-11-16): [Matrix Hours_app] = Project Ops billed T&M hours for weeks the integration already
+// Hours (Ion, 2026-11-16): [Matrix Hours_app] = Project Ops Actual hours (any revenue type, 2026-12-08) for weeks the integration already
 // posted, Synerion for later weeks and for Fixed Fee projects; SynerionHours and BilledVsSynerion feed the tooltip.
 EVALUATE
 FILTER (

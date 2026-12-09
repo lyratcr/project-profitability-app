@@ -379,8 +379,8 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                                 }}
                             </QueryStates>
                             <p className="caption m-0 mt-3 text-muted-foreground">
-                                Per week, Synerion hours logged (gold) next to the T&amp;M hours billed in Project Ops (blue: only weeks the integration has
-                                posted; a dashed outline marks a week not posted yet). The faint gold part is the hours of Fixed Fee projects: they have no
+                                Per week, Synerion hours logged (gold) next to the hours in Project Ops (blue: every Actual line, month-end adjustments
+                                included, so it matches the financials; only weeks the integration has posted; a dashed outline marks a week not posted yet). The faint gold part is the hours of Fixed Fee projects: they have no
                                 weekly hour budget, so the budget line is the T&amp;M plan (Backlog) only, dashed because it's a plan. Hover a week for Project
                                 Ops vs Backlog.
                             </p>
@@ -461,7 +461,7 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                                         result={reconcilePeopleResult}
                                         shape="table"
                                         title="Project Ops vs Synerion hours by person"
-                                        emptyMessage="No T&M hours to compare: Fixed Fee projects have no hours of work in Project Ops, and this project has none billed yet."
+                                        emptyMessage="No hours to compare: Fixed Fee projects are left out (Project Ops has no hours by person for them), and this project has none in Project Ops yet."
                                     >
                                         {(people) => (
                                             <QueryStates result={reconcileTotalResult} shape="table" title="Project total" allowEmpty>
@@ -482,7 +482,7 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                                         )}
                                     </QueryStates>
                                 ) : (
-                                    <QueryStates result={reconcileProjectsResult} shape="table" title="Project Ops vs Synerion hours by project" emptyMessage="No T&M hours to compare on these projects.">
+                                    <QueryStates result={reconcileProjectsResult} shape="table" title="Project Ops vs Synerion hours by project" emptyMessage="No hours to compare on these projects.">
                                         {(projects) => (
                                             <QueryStates result={reconcileTotalResult} shape="table" title="Total" allowEmpty>
                                                 {(total) => (
@@ -505,7 +505,7 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                                 )}
                                 <p className="caption m-0 mt-3 text-muted-foreground">
                                     {compare === "synerion"
-                                        ? "Each cell: T&M hours billed in Project Ops · of hours logged in Synerion · the difference. A difference is an adjustment made in Project Ops (for example, a holiday not billed) or an integration problem. Fixed Fee projects are left out: Project Ops has no hours of work for them. No plan-by-role rows here: nobody logs time against a role."
+                                        ? "Each cell: hours in Project Ops (every Actual line, month-end adjustments included) · of hours logged in Synerion · the difference. A difference is an adjustment made in Project Ops (for example, a holiday not billed or a month-end adjustment) or an integration problem. Fixed Fee projects are left out: Project Ops has no hours by person for them. No plan-by-role rows here: nobody logs time against a role."
                                         : single
                                           ? "Budget = the person's plan hours (Backlog) matched by Auxis ID. Hours logged without a budget count as over (+); budget without hours as under (−). Plan not assigned to a person in Project Operations is shown by role, with 0 hours (nobody logs time against a role), as in the Backlog vs Actuals report; catalog services are not people (open item #27). On Fixed Fee projects the month's plan lands in the week that holds the 1st (#26)."
                                           : "Budget = the project's plan hours (Backlog). Total = the weeks shown. On Fixed Fee projects the month's plan lands in the week that holds the 1st (#26)."}
@@ -672,7 +672,7 @@ function ComparisonKpis({ total, mode, period, billedThrough }: { total: MatrixC
                   { label: "Variance", value: total.variance === null ? "—" : signedChange(total.variance, "#,0%"), note: "Of the budget", className: diffClass },
               ]
             : [
-                  { label: "Billed in Project Ops", value: fmt(total.hours), note: `T&M, ${through}`, className: "text-[var(--blue-300)]" },
+                  { label: "Billed in Project Ops", value: fmt(total.hours), note: `Actual, ${through}`, className: "text-[var(--blue-300)]" },
                   { label: "Logged in Synerion", value: fmt(total.planned), note: "Same weeks" },
                   { label: "Difference", value: total.diff === null ? "—" : signedChange(total.diff, "#,0"), note: "Project Ops − Synerion", className: diffClass },
                   { label: "Variance", value: total.variance === null ? "—" : signedChange(total.variance, "#,0%"), note: "Of Synerion", className: diffClass },

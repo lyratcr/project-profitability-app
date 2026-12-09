@@ -1242,6 +1242,29 @@ By person, APA-401-04, week of Oct 11: Alejandro Nino 48 Synerion → 40 billed 
 
 **App queries:** `projects-people-weeks.dax`, `projects-project-weeks.dax` and `projects-projects-weeks.dax` return `[Matrix Hours_app]` as Hours (with the Matrix diff and variance), plus `SynerionHours` and `BilledVsSynerion` (matrix minus Synerion, computed in the query) for the tooltip; the people query also returns `FromProjectOps` (1 when the cell is an integrated week of a non-Fixed Fee project). `projects-billed-through.dax` returns `[Last Revenue Date_app]` for the header and legend.
 
+**Fixed 2026-12-08: every Actual revenue type, not only T&M.** Ion (MOS-401-09, Andres Cruz, week of Nov 8: the matrix showed 0 of 6 while `fact_financials_unified` had 8 Actual hours): Project Ops hours must reconcile with the financials, month-end adjustments included ("debemos estar siempre cuadrados"). Some T&M-style projects post their Actuals as `Rev Rec` (45,545 h in 2026, 30 projects, every row with an employee) and month-end corrections come as `Manual Adjustment`; the `revenue_type = "T&M"` filter hid both. `_billed` now counts every Actual row of the person on a project without a Fixed Fee plan; Fixed Fee projects still use Synerion (their Actuals are units, not hours of work). Applied with the Power BI modeling MCP after Ion's "Yes, apply it"; description starts `FIXED 2026-12-08 (Fabric app)`.
+
+```dax
+VAR _billed = CALCULATE ( SUM ( fact_revenue_metrics[hours_quantity] ),
+    fact_revenue_metrics[scenario] = "Actual",                          -- no revenue_type filter since 2026-12-08
+    USERELATIONSHIP ( fact_revenue_metrics[employee_number], dim_employee[employee_number] ),
+    KEEPFILTERS ( NOT fact_revenue_metrics[project_key] IN _fixedFee ) )
+```
+
+Validated 2026-12-08 on the model measures (valid in `INFO.MEASURES()`), against a plain `SUM ( hours_quantity )` of every Actual type:
+
+| Case | Synerion | `Matrix Hours_app` | `Billed Hours by Person_app` | Source, all Actual types |
+|---|---|---|---|---|
+| MOS-401-09, Andres Cruz, week of Nov 8 | 40 | 8 | 8 | 8 |
+| MOS-401-09, Andres Cruz, week of Oct 25 | 40 | 40 | 40 | 40 |
+| MOS-401-09, project, Sep 20 – Nov 28 | 5,001 | 2,966 | 2,966 | 2,966 |
+| GTA-401-02, project, Sep 20 – Nov 28 (T&M, unchanged) | 3,189 | 3,141 | 3,141 | 3,141 |
+| GTA-101-03, person 3523, week of Nov 22 (reversal) | — | −136 | −136 | −136 |
+| GTA-101-03, project, week of Nov 22 | — | −266 | −266 | −266 |
+| MOS-401-10 (Fixed Fee), November | 1,107 | 1,107 (Synerion) | — | 37 (units, left out) |
+
+A negative cell is a month-end reversal in Project Ops; the matrix shows it as posted, so the app always adds up to the financials.
+
 ## 21. Project Ops vs Synerion hours (P6 reconciliation matrix, 6.10): CREATED 2026-11-16
 
 Ion approved this on 2026-11-16 ("Sí, créala"). A second matrix in act 2, identical in layout to the budget matrix, compares the T&M hours billed in Project Ops with the hours logged in Synerion, only in weeks the integration has posted, to find adjustments and integration problems. Four measures in `_Measures`, folder `_app\Projects`.
@@ -1271,6 +1294,18 @@ RETURN IF ( NOT ISBLANK ( _syn ) && _syn <> 0, DIVIDE ( [Billed vs Synerion Hour
 **App queries** (`pm-app/src/queries/projects/projects-reconcile-*.dax`): people x week, the total row and project x week (aggregated view), with the budget matrix's column names (Hours = Project Ops, PlannedHours = Synerion, Diff, Variance). They leave Fixed Fee projects out with a filter argument (`EXCEPT` of the projects with Backlog Fixed Fee rows), because Project Ops has no hours of work for them (`08` § 20).
 
 **Validated (2026-11-16, model measures; all 4 valid in `INFO.MEASURES()`):** APA-401-04, weeks of Oct 4 – Nov 1: project 552 billed vs 592 Synerion (−40; Oct 11 −16, Nov 1 −24); Alejandro Nino 200 vs 216 (8 h Holidays on Oct 12 and in the week of Nov 1 not billed); week of Nov 8 blank (not integrated). Whole history: Alejandro Nino has 80 h billed in the weeks of Aug 30 and Sep 6 with no Synerion hours on this project: the kind of integration difference the matrix is for. GOT-401-05 (Fixed Fee) is left out.
+
+**Fixed 2026-12-08:** `Billed Hours by Person_app` counts every Actual revenue type (`Rev Rec` and `Manual Adjustment` too), like `Matrix Hours_app` (§ 20), and leaves Fixed Fee projects out by itself, so it is the same number as the matrix in integrated weeks wherever it is used (the reconciliation matrix, the weekly chart's Project Ops bar, the KPIs). Validated values in § 20.
+
+```dax
+Billed Hours by Person_app =                       -- #,0
+VAR _fixedFee = CALCULATETABLE ( VALUES ( fact_revenue_metrics[project_key] ), REMOVEFILTERS ( dim_calendar ),
+    fact_revenue_metrics[scenario] = "Backlog", fact_revenue_metrics[revenue_type] = "Fixed Fee" )
+RETURN CALCULATE ( SUM ( fact_revenue_metrics[hours_quantity] ),
+    fact_revenue_metrics[scenario] = "Actual",
+    USERELATIONSHIP ( fact_revenue_metrics[employee_number], dim_employee[employee_number] ),
+    KEEPFILTERS ( NOT fact_revenue_metrics[project_key] IN _fixedFee ) )
+```
 
 ## 22. Revenue projection to plan end (P6 act 4, Guille's idea): CREATED 2026-11-17
 
