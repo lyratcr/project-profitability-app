@@ -53,6 +53,18 @@ describe("AppHeader", () => {
         expect(screen.getByRole("tab", { name: "Resource Allocation" })).toHaveAttribute("href", "#/allocation");
     });
 
+    it("puts snow and a snowflake on the app name at Christmas only (Ion, 2026-12-08)", () => {
+        const { container, unmount } = renderHeader(new Date(2026, 11, 8));
+        expect(screen.getByText("PM Performance Hub")).toBeInTheDocument();
+        expect(screen.getByTestId("season-snow")).toHaveAttribute("aria-hidden", "true");
+        expect(container.querySelector(".ax-season-flake")).not.toBeNull();
+        unmount();
+        // The rest of the year (here November 4): the plain name.
+        const plain = renderHeader();
+        expect(screen.queryByTestId("season-snow")).toBeNull();
+        expect(plain.container.querySelector(".ax-season-flake")).toBeNull();
+    });
+
     it("shows a loading placeholder for the data dates", () => {
         renderHeader();
         expect(screen.getByLabelText("Loading data dates")).toBeInTheDocument();

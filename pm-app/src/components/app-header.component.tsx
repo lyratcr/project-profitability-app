@@ -1,10 +1,12 @@
 import type { ReactElement } from "react";
-import { AlertTriangle, CalendarRange, Gauge, HeartPulse, History, Moon, Sun, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarRange, Gauge, HeartPulse, History, Moon, Snowflake, Sun, type LucideIcon } from "lucide-react";
 import { useThemeContext } from "@/hooks/theme.context";
 import { useSemanticModelQuery } from "@/hooks/use-semantic-model-query";
 import { formatDay, isHoursStale, parseModelDate } from "@/lib/freshness";
 import { PAGES, pageHref, type PageDef } from "@/lib/routes";
+import { seasonFor } from "@/lib/season";
 import { dataFreshness, freshnessColumns } from "@/queries/shell";
+import { SnowCap } from "./season-decor.component";
 import { UserAvatar } from "./user-avatar.component";
 // Official Auxis logos (design-system/assets/logos): colour on light grounds, reversed on dark. Never recoloured.
 import logoColor from "../../../design-system/assets/logos/auxis-logo-color.png";
@@ -35,6 +37,8 @@ interface AppHeaderProps {
 /** Top bar: Auxis AppShell header (logo, app name, page tabs, theme toggle) and the data freshness line (docs/05_app_design.md § 2). */
 export function AppHeader({ current, params, today = new Date() }: AppHeaderProps): ReactElement {
     const { isDark, toggleTheme } = useThemeContext();
+    // Seasonal touches from the viewer's local date (Ion, 2026-12-08): Christmas puts snow and a snowflake on the name.
+    const season = seasonFor(today);
     const config = dataFreshness();
     const { data, isLoading } = useSemanticModelQuery({ connection: config.connection, query: config.query });
 
@@ -95,10 +99,16 @@ export function AppHeader({ current, params, today = new Date() }: AppHeaderProp
         <>
             {/* Auxis AppShell header (design-system/components/AppShell): glass bar, logo, app title, page tabs.
                 Only the bar is sticky; the freshness line and stale banner scroll with the page. */}
-            <header className="ax-header ax-glass sticky top-0 z-10" style={{ borderWidth: 0, borderRadius: 0, boxShadow: "none" }}>
+            <header className={`ax-header ax-glass sticky top-0 z-10${season ? ` ax-season-${season}` : ""}`} style={{ borderWidth: 0, borderRadius: 0, boxShadow: "none" }}>
                 <img className="ax-logo ax-logo-light" src={logoColor} alt="Auxis" />
                 <img className="ax-logo ax-logo-dark" src={logoReversed} alt="Auxis" />
-                <span className="ax-header-title hidden sm:inline">{APP_NAME}</span>
+                <span className="ax-header-title hidden items-center gap-2 sm:inline-flex">
+                    {season === "christmas" && <Snowflake className="ax-season-flake icon-size-200" aria-hidden="true" />}
+                    <span className="relative">
+                        {APP_NAME}
+                        {season === "christmas" && <SnowCap />}
+                    </span>
+                </span>
                 {/* Page tabs only when there is more than one page: equal widths, lined up with the page content (the filter
                     box) where the header has room, else filling the space between the title and the theme button (Ion,
                     2026-12-08). The spacer keeps the buttons on the right when the tabs leave the row. */}
@@ -135,7 +145,7 @@ export function AppHeader({ current, params, today = new Date() }: AppHeaderProp
                 >
                     {isDark ? <Sun className="icon-size-200" aria-hidden="true" /> : <Moon className="icon-size-200" aria-hidden="true" />}
                 </button>
-                <UserAvatar />
+                <UserAvatar season={season} />
             </header>
             <div className="mx-auto flex max-w-7xl justify-end px-4 pt-3 sm:px-8">{freshness}</div>
             {staleBanner}

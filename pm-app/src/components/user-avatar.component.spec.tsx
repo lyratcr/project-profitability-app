@@ -47,6 +47,24 @@ describe("UserAvatar", () => {
         expect(screen.getByText("Program Manager Sr.")).toBeInTheDocument();
     });
 
+    it("wears a Santa hat on the right of the circle at Christmas, and none otherwise (Ion, 2026-12-08)", () => {
+        hook.result = profile([["Iliak Herrera", "Program Manager Sr."]]);
+        const { rerender } = render(
+            <AuthContext.Provider value={auth("iherrera@auxis.com")}>
+                <UserAvatar season="christmas" />
+            </AuthContext.Provider>,
+        );
+        expect(screen.getByTestId("season-hat")).toHaveAttribute("aria-hidden", "true");
+        // The circle keeps its name and initials.
+        expect(screen.getByRole("img", { name: "Signed in as Iliak Herrera" })).toHaveTextContent("IH");
+        rerender(
+            <AuthContext.Provider value={auth("iherrera@auxis.com")}>
+                <UserAvatar />
+            </AuthContext.Provider>,
+        );
+        expect(screen.queryByTestId("season-hat")).toBeNull();
+    });
+
     it("falls back to the email and a person icon while loading or without a profile", () => {
         hook.result = profile([]);
         render(
