@@ -2,9 +2,16 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from "
 import { formatValue } from "@microsoft/fabric-visuals-core";
 import { signedChange } from "@/lib/change";
 import { useSemanticModelQuery } from "@/hooks/use-semantic-model-query";
-import { breakdownKey, buildBreakdown, diffTone, weekKey, type MatrixCell, type MatrixRow, type PeopleMatrix } from "@/lib/people-week";
+import { breakdownKey, buildBreakdown, buildDayBudget, diffTone, weekKey, type MatrixCell, type MatrixRow, type PeopleMatrix } from "@/lib/people-week";
 import { CellTooltip, type BreakdownState } from "./people-week-tooltip.component";
 import { cn } from "@/lib/utils";
+
+/** The cell tooltip's queries for one person and one week (or the window): the breakdown, and for a week its days vs the plan. */
+export interface CellQueries {
+    connection: string;
+    query: string;
+    dayBudget?: { connection: string; query: string };
+}
 
 interface PeopleWeekMatrixProps {
     matrix: PeopleMatrix;
@@ -18,7 +25,7 @@ interface PeopleWeekMatrixProps {
      * Cell tooltips (Ion, 2026-11-16): the breakdown query for one person and one week (null = the whole window).
      * Run only for the cell being hovered, so long windows never load every day of every person up front.
      */
-    breakdownQuery?: (employeeNumber: string, week: Date | null) => { connection: string; query: string };
+    breakdownQuery?: (employeeNumber: string, week: Date | null) => CellQueries;
     /** The project, for the tooltip's period line. */
     project: string;
     /** First column heading: "Person" or "Project". */
@@ -101,6 +108,11 @@ export function PeopleWeekMatrix({ matrix, weeks, currentWeek, selectedWeek, bre
     const breakdownData = useSemanticModelQuery({ connection: breakdownConfig?.connection ?? "profitmodel", query: breakdownConfig?.query ?? "" }).data;
     const breakdown = useMemo(() => (breakdownData?.status === "success" ? buildBreakdown(breakdownData.table) : null), [breakdownData]);
     const breakdownState: BreakdownState = breakdownData?.status === "success" ? "ready" : breakdownData?.status === "error" ? "error" : "loading";
+    // The hovered week's days vs the plan (Ion, 2026-12-08); the budget matrix only (the reconciliation has no plan).
+    const dayBudgetConfig = mode === "budget" ? breakdownConfig?.dayBudget : undefined;
+    const dayBudgetData = useSemanticModelQuery({ connection: dayBudgetConfig?.connection ?? "profitmodel", query: dayBudgetConfig?.query ?? "" }).data;
+    const dayBudget = useMemo(() => (dayBudgetData?.status === "success" ? buildDayBudget(dayBudgetData.table) : undefined), [dayBudgetData]);
+    const dayBudgetState: BreakdownState = dayBudgetData?.status === "success" ? "ready" : dayBudgetData?.status === "error" ? "error" : "loading";
 
     // The tooltip sits at fixed coordinates: close it when the page or the table scrolls, or on Escape.
     useEffect(() => {
@@ -171,6 +183,8 @@ export function PeopleWeekMatrix({ matrix, weeks, currentWeek, selectedWeek, bre
                 breakdown={breakdown?.get(breakdownKey(active.row.key, active.week))}
                 state={breakdownState}
                 showBudget={mode === "budget"}
+                dayBudget={dayBudget}
+                dayBudgetState={dayBudgetState}
             />
         );
     };

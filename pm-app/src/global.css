@@ -943,3 +943,30 @@ body {
   .ax-header-nav .ax-tab { flex: 0 0 auto; padding: 0 9px; }
   .ax-header-nav .ax-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+
+/* P6 matrix cell tooltip, a week's days vs the plan (Ion, 2026-12-08): rows named on the left (Hours, Backlog, Diff),
+   a shaded column per day like the day strip, with room between days ("que no se vea muy pegado"). */
+.ax-cell-tooltip-daygrid {
+  display: grid;
+  grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ax-cell-tooltip-daygrid > div {
+  display: grid;
+  grid-template-rows: 18px 20px 20px 20px;
+  align-items: center;
+  justify-items: center;
+  padding: 3px 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+.ax-cell-tooltip-daygrid > .ax-daygrid-labels {
+  justify-items: start;
+  background: none;
+  color: var(--ink-muted);
+}
+.ax-cell-tooltip-daygrid > div.is-empty { color: var(--ink-muted); }
+.ax-cell-tooltip-daygrid > div.is-split { background: var(--color-warning-surface); }
+.ax-cell-tooltip-daygrid .ax-var-pill { padding: 0 4px; }
