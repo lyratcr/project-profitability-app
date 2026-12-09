@@ -14,6 +14,12 @@
 
 - **Look and feel:** the Auxis Dashboards design system in `design-system/` (read its `CLAUDE.md` and `README.md`): tokens only, `ax-` components (AppShell, PageTabs, Slicer, KpiCard, ChartCard, DataTable, StatusBadge), one spotlight KPI and one accent bar per page, light and dark.
 - **Top bar:** app name, page tabs, "Data through" from `[Last Synerion Date_app]` (hours) and `[Last Revenue Date_app]` (revenue), and model refresh from `[Last Refresh Date]`. If the Synerion date is earlier than the Saturday that ends the last complete Sunday–Saturday week, show a warning: "Hours are not current: last day loaded is …".
+- **Seasonal header** (PM app, Ion, 2026-12-08): on dated seasons the top bar gets small decorations, picked from the viewer's **local date** (like the week windows, never the service's UTC clock). Decoration only: no number, text or logo changes (the Auxis logo is never altered), and the decorations are hidden from screen readers. Seasons live in `pm-app/src/lib/season.ts` (`SEASONS`), decorations in `pm-app/src/components/season-decor.component.tsx`, styles under `.ax-season-*` in `pm-app/src/global.css`. A new season adds a row here, an entry in `SEASONS` and its decoration.
+
+| Season | Dates (both included, every year) | Decoration | Status |
+|---|---|---|---|
+| Christmas | December 1 – January 6 | Snowflake before the app name, a layer of snow with three drips resting on it (mockup version 2), a Santa hat on the right of the user circle. The snow is white with a very thin blue-grey outline so its edge and drips stand out; on the light theme a soft blue glow, like the page's blue background orb, sits behind the app name so the white snow reads; the bar keeps its usual colour. The app name is hidden on phones, so there only the hat shows | Built 2026-12-08 |
+
 - **Global filters → DAX:**
 
 | Filter | Column | Default |

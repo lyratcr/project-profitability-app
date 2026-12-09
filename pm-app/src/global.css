@@ -555,6 +555,56 @@ body {
   flex-shrink: 0;
 }
 
+/* Christmas on the header (Ion, 2026-12-08, mockup version 2; lib/season.ts): snow with drips on the app name, a
+   snowflake before it, a Santa hat on the right of the user circle. The snow is white with a very thin blue-grey outline (Ion) so its edge and drips stand out; on the light theme a soft
+   blue glow (the page's blue orb) sits behind the name so the white snow reads; the bar keeps its colour (Ion, 2026-12-08). */
+.ax-season-snow {
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  top: -9px;
+  width: calc(100% + 10px);
+  height: 16px;
+  pointer-events: none;
+  fill: #ffffff;
+  stroke: #b3c3d1;
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+[data-theme="dark"] .ax-season-snow { fill: #ffffff; stroke: #9fb4c6; }
+.ax-season-flake { color: #8fb8d8; flex-shrink: 0; }
+[data-theme="dark"] .ax-season-flake { color: #cfe3f2; }
+.ax-season-hat {
+  position: absolute;
+  left: 9px;
+  top: -19px;
+  width: 36px;
+  height: 29px;
+  transform: rotate(28deg);
+  pointer-events: none;
+  overflow: visible;
+}
+.ax-season-hat-red { fill: #c8102e; }
+:root:not([data-theme="dark"]) .ax-header.ax-season-christmas .ax-header-title { position: relative; isolation: isolate; }
+:root:not([data-theme="dark"]) .ax-header.ax-season-christmas .ax-header-title::before {
+  content: "";
+  position: absolute;
+  /* A loose cloud, not a neat oval (Ion): wider than the name, under the first tab and a little below the bar. */
+  inset: -30px -170px -78px -40px;
+  z-index: -1;
+  pointer-events: none;
+  filter: blur(14px);
+  background:
+    radial-gradient(30% 34% at 28% 34%, rgba(20, 177, 231, 0.34), rgba(20, 177, 231, 0) 72%),
+    radial-gradient(28% 30% at 52% 52%, rgba(20, 177, 231, 0.26), rgba(20, 177, 231, 0) 70%),
+    radial-gradient(22% 26% at 14% 62%, rgba(110, 196, 236, 0.28), rgba(110, 196, 236, 0) 70%),
+    radial-gradient(26% 24% at 70% 38%, rgba(20, 177, 231, 0.18), rgba(20, 177, 231, 0) 70%),
+    radial-gradient(24% 22% at 40% 80%, rgba(110, 196, 236, 0.22), rgba(110, 196, 236, 0) 70%),
+    radial-gradient(18% 20% at 46% 14%, rgba(150, 214, 240, 0.24), rgba(150, 214, 240, 0) 70%);
+}
+.ax-season-hat-white { fill: #ffffff; stroke: #b3c3d1; stroke-width: 0.6; }
+[data-theme="dark"] .ax-season-hat-white { fill: #ffffff; stroke: none; }
+
 
 /* P6 Pace to plan end: the "?" in the card corner and the explanation it opens (Ion, 2026-11-16). */
 .ax-help-button {
