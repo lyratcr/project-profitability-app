@@ -112,9 +112,14 @@ const X_PADDING_OUTER = 0.16;
  * marks order x labels alphabetically and ignore a sort by another field, log 2026-11-04). `plan: false` drops the budget
  * line for a selection with no T&M plan in the window (Fixed Fee only), so it never reads as a flat zero. `weeks` = the
  * rows in the result: with fewer than PROJECT_TREND_WEEKS (a new or closed project) the outer padding grows so each week
- * keeps the width it has in a full chart, centred, instead of a few very wide bars.
+ * keeps the width it has in a full chart, centred, instead of a few very wide bars. `paired: false` (no week with a
+ * Project Ops bar, e.g. a Fixed Fee project: Project Ops has no hours of work for it) drops the empty Project Ops slot so
+ * the Synerion bar sits centred on its week, as wide as in a pair (Ion, 2026-12-08, MOS-401-10).
  */
-function weeklySpec(glass?: GlassBarColors, { plan = true, weeks = PROJECT_TREND_WEEKS }: { plan?: boolean; weeks?: number } = {}): VisualizationSpec {
+function weeklySpec(
+    glass?: GlassBarColors,
+    { plan = true, weeks = PROJECT_TREND_WEEKS, paired = true }: { plan?: boolean; weeks?: number; paired?: boolean } = {},
+): VisualizationSpec {
     const gold = glass?.base ?? "#ffcb05";
     const blue = glass?.billed ?? "#14b1e7";
     const ink = glass?.plan ?? "#272425";
@@ -129,10 +134,13 @@ function weeklySpec(glass?: GlassBarColors, { plan = true, weeks = PROJECT_TREND
         // page turns off VegaVisual's dynamic label limit, TREND_CAPABILITIES).
         axis: { labelAngle: 0, ticks: false, domain: false, labelPadding: 8, labelOverlap: "parity" },
     };
-    // Synerion left, Project Ops right, a thin gap between them.
+    // Synerion left, Project Ops right, a thin gap between them. Alone, the Synerion bar is centred with the width it has
+    // in a pair: two slots with a 0.14 gap leave each bar 0.86 / 1.86 of the week; one slot with 0.58 padding on each
+    // side gives 1 / 2.16, the same.
+    const offsetScale = paired ? { domain: ["Synerion", "Project Ops"], paddingInner: 0.14 } : { domain: ["Synerion"], paddingInner: 0, paddingOuter: 0.58 };
     const pair = (group: Pair) => ({
         transform: [{ calculate: `'${group}'`, as: "Pair" }],
-        xOffset: { field: "Pair", type: "nominal", scale: { domain: ["Synerion", "Project Ops"], paddingInner: 0.14 } },
+        xOffset: { field: "Pair", type: "nominal", scale: offsetScale },
     });
     // One shared hours axis; only the first layer draws it (the others' `axis: null` is merged away by the shared scale).
     const axis = { minExtent: TREND_Y_AXIS_WIDTH, maxExtent: TREND_Y_AXIS_WIDTH, tickCount: 5, format: "~s", domain: false, ticks: false };
@@ -149,13 +157,16 @@ function weeklySpec(glass?: GlassBarColors, { plan = true, weeks = PROJECT_TREND
             encoding: { x, xOffset: synerion.xOffset, y: y("Hours", true), tooltip },
         },
         { transform: synerion.transform, mark: { ...bar, color: gold }, encoding: { x, xOffset: synerion.xOffset, y: y("HoursOther"), tooltip } },
-        { transform: [...ops.transform, { filter: "isFinite(datum.Billed)" }], mark: { ...bar, color: blue }, encoding: { x, xOffset: ops.xOffset, y: y("Billed"), tooltip } },
-        {
-            transform: [...ops.transform, { filter: "datum.Posted === 0 && datum.HoursOther > 0" }],
-            mark: { ...bar, fillOpacity: 0, stroke: blue, strokeWidth: 1.5, strokeDash: [3, 3] },
-            encoding: { x, xOffset: ops.xOffset, y: y("HoursOther"), tooltip },
-        },
     ];
+    if (paired)
+        layer.push(
+            { transform: [...ops.transform, { filter: "isFinite(datum.Billed)" }], mark: { ...bar, color: blue }, encoding: { x, xOffset: ops.xOffset, y: y("Billed"), tooltip } },
+            {
+                transform: [...ops.transform, { filter: "datum.Posted === 0 && datum.HoursOther > 0" }],
+                mark: { ...bar, fillOpacity: 0, stroke: blue, strokeWidth: 1.5, strokeDash: [3, 3] },
+                encoding: { x, xOffset: ops.xOffset, y: y("HoursOther"), tooltip },
+            },
+        );
     if (plan)
         layer.push({
             // Smooth (Ion, 2026-12-08): monotone, so the curve passes through every week's value and never dips below 0.
@@ -182,7 +193,8 @@ function weeklySpec(glass?: GlassBarColors, { plan = true, weeks = PROJECT_TREND
 
 /**
  * `vegaLiteSpec` is the full chart (budget line, 12 weeks). `specFor(table)` picks the chart for a result: without the
- * budget line when it has no T&M plan, and padded when it has fewer weeks. Specs are cached, so a re-render hands the
+ * budget line when it has no T&M plan, padded when it has fewer weeks, and with the Synerion bar alone and centred when
+ * no week has a Project Ops bar. Specs are cached, so a re-render hands the
  * chart the same object and it doesn't redraw.
  */
 export function projectsWeeklyTrend({ filters = [], glass }: { filters?: readonly string[]; glass?: GlassBarColors } = {}) {
@@ -190,10 +202,11 @@ export function projectsWeeklyTrend({ filters = [], glass }: { filters?: readonl
     const specFor = (table: QueryTable): VisualizationSpec => {
         const plan = hasTrendPlan(table);
         const weeks = Math.min(table.rows.length, PROJECT_TREND_WEEKS);
-        const key = `${plan}-${weeks}`;
+        const paired = hasProjectOpsBars(table);
+        const key = `${plan}-${weeks}-${paired}`;
         let spec = cache.get(key);
         if (!spec) {
-            spec = weeklySpec(glass, { plan, weeks });
+            spec = weeklySpec(glass, { plan, weeks, paired });
             cache.set(key, spec);
         }
         return spec;
@@ -206,4 +219,30 @@ export function projectsWeeklyTrend({ filters = [], glass }: { filters?: readonl
 /** True when some week in the result has T&M plan hours: otherwise the chart drops the budget line (`noPlanSpec`). */
 export function hasTrendPlan(table: QueryTable): boolean {
     return table.rows.some((_, i) => (numberCell(table, projectsTrendColumns.plannedHours, i) ?? 0) > 0);
+}
+
+/**
+ * True when some week has a Project Ops bar: T&M hours billed, or T&M hours (the solid gold part) waiting for a week not
+ * posted yet. A Fixed Fee project has neither (Project Ops has no hours of work for it), so its Synerion bars stand alone.
+ */
+export function hasProjectOpsBars(table: QueryTable): boolean {
+    return table.rows.some((_, i) => (numberCell(table, projectsTrendColumns.billed, i) ?? 0) > 0 || (numberCell(table, projectsTrendColumns.hoursOther, i) ?? 0) > 0);
+}
+
+/** The series a result draws, so the legend lists only those (Ion, 2026-12-08: no "Fixed Fee projects" key on a T&M project). */
+export interface TrendSeries {
+    /** Some week has hours on Fixed Fee projects: the gold ghost. */
+    fixedFee: boolean;
+    /** Some week has a Project Ops bar (`hasProjectOpsBars`). */
+    projectOps: boolean;
+    /** Some week has T&M plan hours: the budget line (`hasTrendPlan`). */
+    plan: boolean;
+}
+
+export function trendSeries(table: QueryTable): TrendSeries {
+    return {
+        fixedFee: table.rows.some((_, i) => (numberCell(table, projectsTrendColumns.hoursFixedFee, i) ?? 0) > 0),
+        projectOps: hasProjectOpsBars(table),
+        plan: hasTrendPlan(table),
+    };
 }

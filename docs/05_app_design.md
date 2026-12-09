@@ -113,6 +113,8 @@
 - The budget line is the **T&M plan only** (`Planned Hours T&M_app`), dashed ink with a smooth (monotone) curve. The Fixed Fee plan lands on the 1st of the month and is not Synerion hours (#26/#27); it made the line spike in aggregate views (ITO: ~600 h a week jumping to 7,600 h).
 - A week Project Ops hasn't posted yet: a dashed blue outline as tall as the solid gold part (the hours it will bill).
 - Selection with no T&M plan in the window (Fixed Fee only): no budget line, rather than a flat zero.
+- Selection with no Project Ops bar in the window (Fixed Fee only, e.g. MOS-401-10): the Synerion bar stands alone, centred on its week and as wide as in a pair (Ion, 2026-12-08).
+- The legend lists only the series the chart draws: Synerion always; Fixed Fee projects, Project Ops and Backlog (T&M) only when the result has them (Ion, 2026-12-08).
 - **No variance panel** (the lollipops are gone): three series and one variance read ambiguous. The tooltip shows Synerion, of which Fixed Fee, Project Ops, Backlog (T&M) and **Project Ops vs Backlog** (posted weeks only; "not posted yet" / "no T&M budget" in words). The variances by person or project stay in the two matrices.
 
 **Who logged time on this project (selected week):** person, `task_name`, `pay_category_description`, hours on the project, their total hours that week, `[Time Allocation %_app]`, and a flag column:
