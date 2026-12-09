@@ -1,0 +1,17 @@
+// P6 people x week matrix, cell tooltip (Ion, 2026-12-08): one person's hours, plan (Backlog) and difference per day
+// of the hovered week, so the tooltip shows which days make the week's difference. The same measures as the matrix
+// cell, at day grain ([Matrix Hours_app] takes Project Ops or Synerion by the day's week, as the cell does), so the
+// days add up to the week. Day is yyyy-mm-dd text. Names are not returned: the app matches rows by Auxis ID.
+EVALUATE
+FILTER (
+    SUMMARIZECOLUMNS (
+        dim_employee[employee_number],
+        dim_calendar[date],
+        /* @filters */
+        "Hours", [Matrix Hours_app],
+        "PlannedHours", [Planned Hours by Person_app],
+        "Diff", [Matrix Hours vs Plan by Person_app]
+    ),
+    NOT ISBLANK ( dim_employee[employee_number] )
+)
+ORDER BY dim_employee[employee_number], dim_calendar[date]

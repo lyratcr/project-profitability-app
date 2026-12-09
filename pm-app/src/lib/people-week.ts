@@ -1,5 +1,5 @@
 import type { QueryTable } from "@microsoft/rayfin-connector-fabric-semanticmodel";
-import { peopleBreakdownColumns as b, peopleWeekColumns as c, projectWeekColumns } from "@/queries/projects/projects-queries";
+import { peopleBreakdownColumns as b, peopleDayBudgetColumns as dayCols, peopleWeekColumns as c, projectWeekColumns } from "@/queries/projects/projects-queries";
 import { cell, numberCell } from "./query-table";
 
 /**
@@ -211,5 +211,22 @@ export function buildBreakdown(table: QueryTable): Map<string, CellBreakdown> {
         entry.tasks.sort((x, y) => y.hours - x.hours);
         for (const d of Object.values(entry.days)) d.parts.sort((x, y) => y.hours - x.hours);
     }
+    return out;
+}
+
+/** One day of a person's week against the plan (Ion, 2026-12-08): the matrix cell's measures at day grain. */
+export interface DayBudget {
+    hours: number | null;
+    planned: number | null;
+    diff: number | null;
+}
+
+/** Places the day budget query's rows by day (yyyy-mm-dd); nothing is added up here. */
+export function buildDayBudget(table: QueryTable): Record<string, DayBudget> {
+    const out: Record<string, DayBudget> = {};
+    table.rows.forEach((_, i) => {
+        const day = weekKey(cell(table, dayCols.day, i));
+        if (day) out[day] = { hours: numberCell(table, dayCols.hours, i), planned: numberCell(table, dayCols.plannedHours, i), diff: numberCell(table, dayCols.diff, i) };
+    });
     return out;
 }

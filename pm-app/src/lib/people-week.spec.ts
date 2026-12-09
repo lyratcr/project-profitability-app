@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueryTable } from "@microsoft/rayfin-connector-fabric-semanticmodel";
-import { breakdownKey, buildBreakdown, buildPeopleMatrix, diffTone, weekKey } from "./people-week";
+import { breakdownKey, buildBreakdown, buildDayBudget, buildPeopleMatrix, diffTone, weekKey } from "./people-week";
 
 // Column shapes as returned by the three people x week queries on the published model (UIP-101-01 / PAR-401-02,
 // 2026-11-12). Names replaced: they are HR data.
@@ -124,3 +124,20 @@ describe("buildBreakdown", () => {
         expect(m.size).toBe(2);
     });
 });
+
+describe("buildDayBudget", () => {
+    it("places the model's day rows by date, nothing added up", () => {
+        const table = {
+            columns: ["dim_employee[employee_number]", "dim_calendar[date]", "[Hours]", "[PlannedHours]", "[Diff]"].map((name) => ({ name })),
+            rows: [
+                ["C1078", "2026-10-12T00:00:00.000", null, 7.938, -7.938],
+                ["C1078", "2026-10-14T00:00:00.000", 8, 7.938, 0.062],
+            ],
+        } as unknown as QueryTable;
+        expect(buildDayBudget(table)).toEqual({
+            "2026-10-12": { hours: null, planned: 7.938, diff: -7.938 },
+            "2026-10-14": { hours: 8, planned: 7.938, diff: 0.062 },
+        });
+    });
+});
+

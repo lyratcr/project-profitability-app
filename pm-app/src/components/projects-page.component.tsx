@@ -39,6 +39,7 @@ import {
     projectsRevenueUnassigned,
     projectsRevenueProjectionWeeks,
     projectsPeopleBreakdown,
+    projectsPeopleDayBudget,
     projectsPeopleWeeks,
     projectsProjectWeeks,
     projectsProjectsWeeks,
@@ -65,7 +66,7 @@ import { ProjectsByPace } from "./projects-by-pace.component";
 import { RevenueByPerson } from "./revenue-by-person.component";
 import { RevenueProjection } from "./revenue-projection.component";
 import { QueryStates, type QueryResult } from "./query-states.component";
-import { PeopleWeekMatrix } from "./people-week-matrix.component";
+import { PeopleWeekMatrix, type CellQueries } from "./people-week-matrix.component";
 import { ReportTable, type CellRenderer } from "./report-table.component";
 import { TrendChart } from "./trend-chart.component";
 
@@ -201,14 +202,15 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
             matrixWindow,
             peopleWeeks: projectsPeopleWeeks({ filters: matrixArgs }),
             // Tooltip of one cell: that person, that week (or the whole window), run only on hover.
-            breakdownFor: (employee: string, week: Date | null) =>
-                projectsPeopleBreakdown({
-                    filters: [
-                        week ? dateRangeArg(week, new Date(week.getFullYear(), week.getMonth(), week.getDate() + 6)) : dateRangeArg(matrixWindow.start, matrixWindow.end),
-                        ...project,
-                        `KEEPFILTERS ( TREATAS ( { "${employee.replace(/"/g, '""')}" }, dim_employee[employee_number] ) )`,
-                    ],
-                }),
+            // A week also gets its days against the plan (Ion, 2026-12-08), to see which days make the difference.
+            breakdownFor: (employee: string, week: Date | null): CellQueries => {
+                const filters = [
+                    week ? dateRangeArg(week, new Date(week.getFullYear(), week.getMonth(), week.getDate() + 6)) : dateRangeArg(matrixWindow.start, matrixWindow.end),
+                    ...project,
+                    `KEEPFILTERS ( TREATAS ( { "${employee.replace(/"/g, '""')}" }, dim_employee[employee_number] ) )`,
+                ];
+                return { ...projectsPeopleBreakdown({ filters }), dayBudget: week ? projectsPeopleDayBudget({ filters }) : undefined };
+            },
             roleWeeks: projectsRoleWeeks({ filters: matrixArgs }),
             projectWeeks: projectsProjectWeeks({ filters: matrixArgs }),
             projectsWeeks: projectsProjectsWeeks({ filters: matrixArgs }),
@@ -615,7 +617,7 @@ function MatrixView({
     matrix: PeopleMatrix;
     current: Date;
     selected: Date;
-    breakdownFor?: (employee: string, week: Date | null) => { connection: string; query: string };
+    breakdownFor?: (employee: string, week: Date | null) => CellQueries;
     project: string;
     rowLabel: string;
     rowLimit?: number;

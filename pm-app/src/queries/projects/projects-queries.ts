@@ -3,6 +3,7 @@ import type { ColumnMetadataMap } from "@/lib/to-data-table";
 import kpisQuery from "./projects-kpis.dax?raw";
 import peopleQuery from "./projects-people.dax?raw";
 import peopleBreakdownQuery from "./projects-people-breakdown.dax?raw";
+import peopleDayBudgetQuery from "./projects-people-day-budget.dax?raw";
 import paceQuery from "./projects-pace.dax?raw";
 import paceWeeksQuery from "./projects-pace-weeks.dax?raw";
 import peopleWeeksQuery from "./projects-people-weeks.dax?raw";
@@ -216,6 +217,23 @@ export const peopleBreakdownColumns = {
  */
 export function projectsPeopleBreakdown({ filters = [] }: ProjectsParams = {}) {
     return { connection: CONNECTION, query: applyFilters(peopleBreakdownQuery, filters) } as const;
+}
+
+/** Raw columns of the cell tooltip's day budget query (Ion, 2026-12-08). */
+export const peopleDayBudgetColumns = {
+    employeeNumber: "dim_employee[employee_number]",
+    day: "dim_calendar[date]",
+    hours: "[Hours]",
+    plannedHours: "[PlannedHours]",
+    diff: "[Diff]",
+} as const;
+
+/**
+ * `filters` = project + one week + one person. The person's matrix hours, plan (Backlog) and difference per day, so the
+ * cell tooltip shows which days make the week's difference (Ion, 2026-12-08). The matrix cell's measures at day grain.
+ */
+export function projectsPeopleDayBudget({ filters = [] }: ProjectsParams = {}) {
+    return { connection: CONNECTION, query: applyFilters(peopleDayBudgetQuery, filters) } as const;
 }
 
 // ---------------------------------------------------------------- pace to plan end (act 4, Ion 2026-11-16)
