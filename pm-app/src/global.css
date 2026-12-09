@@ -593,17 +593,21 @@ body {
 [data-theme="dark"] .ax-season-line { stroke: #9fb4c6; }
 .ax-season-flake { color: #8fb8d8; flex-shrink: 0; }
 [data-theme="dark"] .ax-season-flake { color: #cfe3f2; }
+/* The brim sits on the circle, as if worn; position placed by Ion in the hat editor (2026-12-08). */
 .ax-season-hat {
   position: absolute;
-  left: 9px;
-  top: -19px;
-  width: 36px;
-  height: 29px;
-  transform: rotate(28deg);
+  left: 16px;
+  top: -16.5px;
+  width: 41px;
+  height: 33px;
+  transform: rotate(37deg);
   pointer-events: none;
   overflow: visible;
 }
 .ax-season-hat-red { fill: #c8102e; }
+/* The hat's box reaches past the window's right edge; clip sideways only, so no horizontal scroll appears and the
+   snow and the light-theme cloud can still spill below the bar. */
+.ax-header.ax-season-christmas { overflow-x: clip; }
 :root:not([data-theme="dark"]) .ax-header.ax-season-christmas .ax-header-title { position: relative; isolation: isolate; }
 :root:not([data-theme="dark"]) .ax-header.ax-season-christmas .ax-header-title::before {
   content: "";
