@@ -110,7 +110,7 @@
 **Redesign, option A (Ion, 2026-12-08; mockups approved the same day).** Like with like, flat and minimal:
 - Per week, two bars side by side: **Synerion** (gold) and **Project Ops** T&M billed hours (blue). Flat colours, 3px rounded tops, no gradient, sheen or bar shadow.
 - The Synerion bar is solid gold for T&M and other projects, with the hours of **Fixed Fee projects** on top in light gold (`Synerion Hours Fixed Fee_app`): they have no weekly hour budget.
-- The budget line is the **T&M plan only** (`Planned Hours T&M_app`), dashed ink with a smooth (monotone) curve. The Fixed Fee plan lands on the 1st of the month and is not Synerion hours (#26/#27); it made the line spike in aggregate views (ITO: ~600 h a week jumping to 7,600 h).
+- The budget line is the **T&M plan only** (`Planned Hours T&M_app`), dashed ink with a smooth (monotone) curve and a ringed point on each week, 8 px across (Ion, 2026-12-08); the legend key shows the same point. The Fixed Fee plan lands on the 1st of the month and is not Synerion hours (#26/#27); it made the line spike in aggregate views (ITO: ~600 h a week jumping to 7,600 h).
 - A week Project Ops hasn't posted yet: a dashed blue outline as tall as the solid gold part (the hours it will bill).
 - Selection with no T&M plan in the window (Fixed Fee only): no budget line, rather than a flat zero.
 - Selection with no Project Ops bar in the window (Fixed Fee only, e.g. MOS-401-10): the Synerion bar stands alone, centred on its week and as wide as in a pair (Ion, 2026-12-08).

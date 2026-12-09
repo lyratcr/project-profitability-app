@@ -158,6 +158,8 @@ describe("ProjectsPage", () => {
         const keys = () => within(screen.getByRole("list", { name: "Legend" })).getAllByRole("listitem").map((li) => li.textContent);
         const { rerender } = render(<TrendLegend />);
         expect(keys()).toEqual(["Synerion", "Fixed Fee projects", "Project Ops", "Backlog (T&M)"]);
+        // The Backlog key carries the line's point, as on the chart (Ion, 2026-12-08).
+        expect(screen.getByTestId("legend-backlog-point")).toBeTruthy();
         rerender(<TrendLegend series={{ fixedFee: false, projectOps: true, plan: true }} />);
         expect(keys()).toEqual(["Synerion", "Project Ops", "Backlog (T&M)"]);
         rerender(<TrendLegend series={{ fixedFee: true, projectOps: false, plan: false }} />);
