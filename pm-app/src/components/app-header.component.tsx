@@ -6,7 +6,7 @@ import { formatDay, isHoursStale, parseModelDate } from "@/lib/freshness";
 import { PAGES, pageHref, type PageDef } from "@/lib/routes";
 import { seasonFor } from "@/lib/season";
 import { dataFreshness, freshnessColumns } from "@/queries/shell";
-import { SnowCap } from "./season-decor.component";
+import { SnowyName } from "./season-decor.component";
 import { UserAvatar } from "./user-avatar.component";
 // Official Auxis logos (design-system/assets/logos): colour on light grounds, reversed on dark. Never recoloured.
 import logoColor from "../../../design-system/assets/logos/auxis-logo-color.png";
@@ -102,12 +102,9 @@ export function AppHeader({ current, params, today = new Date() }: AppHeaderProp
             <header className={`ax-header ax-glass sticky top-0 z-10${season ? ` ax-season-${season}` : ""}`} style={{ borderWidth: 0, borderRadius: 0, boxShadow: "none" }}>
                 <img className="ax-logo ax-logo-light" src={logoColor} alt="Auxis" />
                 <img className="ax-logo ax-logo-dark" src={logoReversed} alt="Auxis" />
-                <span className="ax-header-title hidden items-center gap-2 sm:inline-flex">
+                <span className="ax-header-title hidden items-center gap-3 sm:inline-flex">
                     {season === "christmas" && <Snowflake className="ax-season-flake icon-size-200" aria-hidden="true" />}
-                    <span className="relative">
-                        {APP_NAME}
-                        {season === "christmas" && <SnowCap />}
-                    </span>
+                    {season === "christmas" ? <SnowyName name={APP_NAME} /> : <span>{APP_NAME}</span>}
                 </span>
                 {/* Page tabs only when there is more than one page: equal widths, lined up with the page content (the filter
                     box) where the header has room, else filling the space between the title and the theme button (Ion,

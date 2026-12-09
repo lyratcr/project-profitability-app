@@ -55,9 +55,13 @@ describe("AppHeader", () => {
 
     it("puts snow and a snowflake on the app name at Christmas only (Ion, 2026-12-08)", () => {
         const { container, unmount } = renderHeader(new Date(2026, 11, 8));
-        expect(screen.getByText("PM Performance Hub")).toBeInTheDocument();
+        // The name reads the same; the snow and drips are decoration around it.
+        expect(container.querySelector(".ax-header-title")?.textContent).toBe("PM Performance Hub");
         expect(screen.getByTestId("season-snow")).toHaveAttribute("aria-hidden", "true");
         expect(container.querySelector(".ax-season-flake")).not.toBeNull();
+        // Drips never on a letter that hides them (Ion, mockup B): the two spaces between words and the "m" of Performance.
+        const anchors = [...container.querySelectorAll(".ax-season-anchor")].filter((a) => a.querySelector("[data-testid='season-drip']"));
+        expect(anchors.map((a) => a.textContent)).toEqual([" ", "m", " "]);
         unmount();
         // The rest of the year (here November 4): the plain name.
         const plain = renderHeader();
