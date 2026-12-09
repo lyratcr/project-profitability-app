@@ -1,0 +1,11 @@
+// Header: the signed-in user's photo for the avatar (employee_photos_app over hr.employee_photos, Ion 2026-12-09).
+// The roles already limit the table to the viewer's own row; the filter keeps it to that row for any identity.
+EVALUATE
+SELECTCOLUMNS (
+    FILTER (
+        employee_photos_app,
+        employee_photos_app[upn] = LOWER ( USERPRINCIPALNAME () )
+            && NOT ISBLANK ( employee_photos_app[photo_data_uri] )
+    ),
+    "Photo", employee_photos_app[photo_data_uri]
+)

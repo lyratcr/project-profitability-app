@@ -1,6 +1,8 @@
-/// ADDED 2026-11-16 (Fabric app): every row, no filter. Executives (Adan Rivera Hernandez, CFO) and the executive app's audience.
+/// ADDED 2026-11-16 (Fabric app): every row, no filter. Executives (Adan Rivera Hernandez, CFO) and the executive app's audience. CHANGED 2026-12-09: employee_photos_app is limited to the viewer's own photo (HR data).
 role 'All company_app'
 	modelPermission: read
+
+	tablePermission employee_photos_app = [upn] = LOWER ( USERPRINCIPALNAME () )
 
 	member 'adrivera@auxis.com'
 

@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { OpaqueSession } from "@microsoft/rayfin-auth";
 import { AuthContext, type AuthContextValue } from "@/hooks/auth.context";
 import { initials } from "@/lib/initials";
+import { photoUri } from "@/lib/photo-uri";
 import { UserAvatar } from "./user-avatar.component";
 
-const hook = vi.hoisted(() => ({ result: undefined as unknown, queries: [] as string[] }));
+const hook = vi.hoisted(() => ({ result: undefined as unknown, photo: undefined as unknown, queries: [] as string[] }));
 vi.mock("@/hooks/use-semantic-model-query", () => ({
     useSemanticModelQuery: (q: { query: string }) => {
         hook.queries.push(q.query);
-        return hook.result;
+        // The photo has its own query (user-photo.dax); everything else is the profile.
+        return q.query.includes("employee_photos_app") ? hook.photo : hook.result;
     },
 }));
 
@@ -29,10 +31,72 @@ const profile = (rows: unknown[][]) => ({
     isLoading: false,
 });
 
+// Column shape of user-photo.dax on the published model (2026-12-09).
+const photo = (rows: unknown[][]) => ({
+    data: { status: "success", table: { columns: [{ name: "[Photo]" }], rows } },
+    isLoading: false,
+});
+const JPEG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w==";
+
+const renderFor = (email: string) =>
+    render(
+        <AuthContext.Provider value={auth(email)}>
+            <UserAvatar />
+        </AuthContext.Provider>,
+    );
+
 describe("UserAvatar", () => {
     beforeEach(() => {
         hook.result = { data: undefined, isLoading: true };
+        hook.photo = { data: undefined, isLoading: true };
         hook.queries = [];
+    });
+
+    it("fills the circle with the employee photo when the user has one (Ion, 2026-12-09)", () => {
+        hook.result = profile([["Iliak Herrera", "Program Manager Sr."]]);
+        hook.photo = photo([[JPEG]]);
+        const { container } = renderFor("iherrera@auxis.com");
+        const circle = screen.getByRole("img", { name: "Signed in as Iliak Herrera" });
+        expect(circle).not.toHaveTextContent("IH");
+        const img = container.querySelector("img.ax-user-photo");
+        expect(img).toHaveAttribute("src", JPEG);
+        // Decorative inside the labelled circle.
+        expect(img).toHaveAttribute("alt", "");
+    });
+
+    it("keeps the initials while the photo loads, without a photo, with a non-image value or when the image fails", () => {
+        hook.result = profile([["Iliak Herrera", "Program Manager Sr."]]);
+        const circle = () => screen.getByRole("img", { name: "Signed in as Iliak Herrera" });
+
+        const loading = renderFor("iherrera@auxis.com");
+        expect(circle()).toHaveTextContent("IH");
+        loading.unmount();
+
+        hook.photo = photo([]);
+        const none = renderFor("iherrera@auxis.com");
+        expect(circle()).toHaveTextContent("IH");
+        none.unmount();
+
+        hook.photo = photo([["https://example.com/me.jpg"]]);
+        const notImage = renderFor("iherrera@auxis.com");
+        expect(circle()).toHaveTextContent("IH");
+        notImage.unmount();
+
+        hook.photo = photo([[JPEG]]);
+        const { container } = renderFor("iherrera@auxis.com");
+        fireEvent.error(container.querySelector("img.ax-user-photo")!);
+        expect(container.querySelector("img.ax-user-photo")).toBeNull();
+        expect(circle()).toHaveTextContent("IH");
+    });
+
+    it("accepts only base64 image data URIs as a photo", () => {
+        expect(photoUri(JPEG)).toBe(JPEG);
+        expect(photoUri("data:image/png;base64,iVBORw0KGgo=")).toBe("data:image/png;base64,iVBORw0KGgo=");
+        expect(photoUri("data:image/svg+xml;base64,PHN2Zz4=")).toBeNull();
+        expect(photoUri("data:text/html;base64,PGI+")).toBeNull();
+        expect(photoUri("data:image/jpeg;base64,abc\" onerror=\"x")).toBeNull();
+        expect(photoUri(null)).toBeNull();
+        expect(photoUri("")).toBeNull();
     });
 
     it("shows the user's initials, name and job title from the model", () => {

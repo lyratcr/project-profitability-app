@@ -10,7 +10,7 @@ annotation PBI_QueryOrder = ["DirectLake - LH_Corp_DataHub"]
 
 annotation __PBI_TimeIntelligenceEnabled = 1
 
-annotation __LastRPTime = 134411261479925442
+annotation __LastRPTime = 134412778177297872
 
 annotation PBI_ProTooling = ["DirectLakeOnOneLakeInWeb","WebModelingEdit","MCP-PBIModeling"]
 
@@ -27,6 +27,7 @@ ref table dim_hierarchy_master
 ref table dim_organization
 ref table security_project_access_app
 ref table app_user_profile_app
+ref table employee_photos_app
 
 ref role 'All company_app'
 ref role 'Project access_app'

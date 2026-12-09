@@ -1,0 +1,24 @@
+/// ADDED 2026-12-09 (Fabric app): employee photo for the PM app avatar (hr.employee_photos, loaded by Alejandro): 96x96 JPEG as a data:image/jpeg;base64 URI, NULL when the employee has no photo. One row per UPN (lowercase). Roles Project access_app and All company_app limit each user to their own row. No relationships.
+table employee_photos_app
+	isHidden
+	lineageTag: 619a4fab-5ede-4d30-865b-006b51946f3a
+
+	column upn
+		dataType: string
+		isHidden
+		lineageTag: 44dafc72-627b-4bee-83ce-3d5d938c08cb
+		sourceColumn: upn
+
+	column photo_data_uri
+		dataType: string
+		isHidden
+		lineageTag: 173bc3e0-140b-4647-8166-c747cd4dbe6a
+		sourceColumn: photo_data_uri
+
+	partition employee_photos_app = entity
+		mode: directLake
+		source
+			entityName: employee_photos
+			schemaName: hr
+			expressionSource: 'DirectLake - LH_Corp_DataHub'
+
