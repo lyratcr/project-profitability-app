@@ -53,6 +53,8 @@ import {
     projectsTrendMonths,
     projectsTrendSummaryColumns,
     projectsWeeklyTrend,
+    trendSeries,
+    type TrendSeries,
 } from "@/queries/projects";
 import { AxCard } from "./ax/ax-card.component";
 import { AxPageHeader } from "./ax/ax-page-header.component";
@@ -355,7 +357,7 @@ export function ProjectsPage({ page, filters, options, params, onFiltersChange, 
                         <AxCard
                             title="Weekly hours vs budget"
                             subtitle={`Up to ${PROJECT_TREND_WEEKS} weeks · ${weekSpan({ ...model.current, start: model.trend.start })} · weeks with hours or budget · ${open ? "the last one is this week, to date" : "ending at the project's last activity"}`}
-                            aside={<TrendLegend />}
+                            aside={<TrendLegend series={trendResult.data?.status === "success" ? trendSeries(trendResult.data.table) : undefined} />}
                         >
                             <QueryStates result={trendResult} shape="chart" title="Weekly hours vs budget">
                                 {(table) => {
@@ -772,8 +774,12 @@ function WeekVsPlan({ last, current }: { last: WeekColumn; current: WeekColumn }
     );
 }
 
-/** Legend for the weekly trend and its variance panel. Keys carry the colour; text stays in ink. */
-function TrendLegend(): ReactElement {
+/**
+ * Legend for the weekly trend. Keys carry the colour; text stays in ink. Lists only the series the chart draws (Ion,
+ * 2026-12-08: "Fixed Fee projects" means nothing on a T&M project); every key while the result is loading or failed.
+ */
+export function TrendLegend({ series }: { series?: TrendSeries }): ReactElement {
+    const { fixedFee = true, projectOps = true, plan = true } = series ?? {};
     // Option A (Ion, 2026-12-08): flat colours, the same marks as the chart.
     return (
         // Phones (2026-12-02 release check): the legend shrinks and wraps instead of widening the page past 390 px.
@@ -782,21 +788,27 @@ function TrendLegend(): ReactElement {
                 <span aria-hidden="true" className="inline-block h-3 w-2.5 rounded-t-[3px] bg-[var(--yellow-300)]" />
                 Synerion
             </li>
-            <li className="flex items-center gap-2">
-                <span aria-hidden="true" className="inline-block h-3 w-2.5 rounded-t-[3px] border border-[color-mix(in_srgb,var(--yellow-300)_60%,transparent)] bg-[color-mix(in_srgb,var(--yellow-300)_14%,transparent)]" />
-                Fixed Fee projects
-            </li>
-            <li className="flex items-center gap-2">
-                <span aria-hidden="true" className="inline-block h-3 w-2.5 rounded-t-[3px] bg-[var(--blue-300)]" />
-                Project Ops
-            </li>
-            <li className="flex items-center gap-2">
-                {/* Dashed: the budget is a plan (Ion, 2026-11-16). */}
-                <svg aria-hidden="true" width="26" height="10" viewBox="0 0 26 10" className="shrink-0 overflow-visible">
-                    <path d="M0 7 C 8 7, 9 3, 13 3 S 19 6, 26 5" fill="none" stroke="var(--ink)" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
-                </svg>
-                Backlog (T&amp;M)
-            </li>
+            {fixedFee && (
+                <li className="flex items-center gap-2">
+                    <span aria-hidden="true" className="inline-block h-3 w-2.5 rounded-t-[3px] border border-[color-mix(in_srgb,var(--yellow-300)_60%,transparent)] bg-[color-mix(in_srgb,var(--yellow-300)_14%,transparent)]" />
+                    Fixed Fee projects
+                </li>
+            )}
+            {projectOps && (
+                <li className="flex items-center gap-2">
+                    <span aria-hidden="true" className="inline-block h-3 w-2.5 rounded-t-[3px] bg-[var(--blue-300)]" />
+                    Project Ops
+                </li>
+            )}
+            {plan && (
+                <li className="flex items-center gap-2">
+                    {/* Dashed: the budget is a plan (Ion, 2026-11-16). */}
+                    <svg aria-hidden="true" width="26" height="10" viewBox="0 0 26 10" className="shrink-0 overflow-visible">
+                        <path d="M0 7 C 8 7, 9 3, 13 3 S 19 6, 26 5" fill="none" stroke="var(--ink)" strokeWidth="2" strokeDasharray="4 3" strokeLinecap="round" />
+                    </svg>
+                    Backlog (T&amp;M)
+                </li>
+            )}
         </ul>
     );
 }

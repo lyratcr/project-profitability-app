@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { monthPeriod, type FilterOptions, type FilterState } from "@/lib/filters";
 import { PAGES } from "@/lib/routes";
 import { defaultWeek } from "@/lib/weeks";
-import { ProjectsPage } from "./projects-page.component";
+import { ProjectsPage, TrendLegend } from "./projects-page.component";
 
 const hook = vi.hoisted(() => ({ calls: [] as string[] }));
 
@@ -152,5 +152,15 @@ describe("ProjectsPage", () => {
         expect(run.some((q) => q.includes('"NotYetBilled"'))).toBe(false);
         expect(run.some((q) => q.includes("DATE ( 2025, 1,"))).toBe(true);
         expect(run.some((q) => q.includes("DATE ( 2026, 11,"))).toBe(false);
+    });
+
+    it("lists in the weekly legend only the series the chart draws (Ion, 2026-12-08)", () => {
+        const keys = () => within(screen.getByRole("list", { name: "Legend" })).getAllByRole("listitem").map((li) => li.textContent);
+        const { rerender } = render(<TrendLegend />);
+        expect(keys()).toEqual(["Synerion", "Fixed Fee projects", "Project Ops", "Backlog (T&M)"]);
+        rerender(<TrendLegend series={{ fixedFee: false, projectOps: true, plan: true }} />);
+        expect(keys()).toEqual(["Synerion", "Project Ops", "Backlog (T&M)"]);
+        rerender(<TrendLegend series={{ fixedFee: true, projectOps: false, plan: false }} />);
+        expect(keys()).toEqual(["Synerion", "Fixed Fee projects"]);
     });
 });

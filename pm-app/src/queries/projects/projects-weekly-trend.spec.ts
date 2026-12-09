@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueryTable } from "@microsoft/rayfin-connector-fabric-semanticmodel";
-import { hasTrendPlan, projectsTrendColumns, projectsWeeklyTrend } from "./projects-weekly-trend";
+import { hasProjectOpsBars, hasTrendPlan, projectsTrendColumns, projectsWeeklyTrend, trendSeries } from "./projects-weekly-trend";
 
 const glass = { light: "#ffd866", base: "#ffcb05", deep: "#fab434", plan: "#272425", billed: "#14b1e7", muted: "#5a5558", ring: "#ffffff", positive: "#729b78", negative: "#9e2b2b" };
 
@@ -59,6 +59,37 @@ describe("projectsWeeklyTrend (option A, Ion, 2026-12-08)", () => {
         expect(variance).toContain("no T&M budget");
         const tip = layers(spec)[0].encoding.tooltip?.map((t) => t.title);
         expect(tip).toEqual(["Week starting", "Synerion", "· of which Fixed Fee", "Project Ops", "Backlog (T&M)", "Project Ops vs Backlog"]);
+    });
+
+    it("centres the Synerion bar alone when no week has a Project Ops bar (Fixed Fee, MOS-401-10, 2026-12-08)", () => {
+        const q = projectsWeeklyTrend({ glass });
+        const c = projectsTrendColumns;
+        // MOS-401-10 on the published model: every hour on a Fixed Fee project, nothing billed, no T&M plan.
+        const fixedFee = { columns: [{ name: c.hours }, { name: c.hoursOther }, { name: c.billed }, { name: c.plannedHours }], rows: [[1107, 0, null, 0], [1255, 0, null, 0]] } as unknown as QueryTable;
+        const tm = { columns: [{ name: c.hours }, { name: c.hoursOther }, { name: c.billed }, { name: c.plannedHours }], rows: [[353, 353, 353, 323], [360, 360, null, 320]] } as unknown as QueryTable;
+        expect(hasProjectOpsBars(fixedFee)).toBe(false);
+        expect(hasProjectOpsBars(tm)).toBe(true);
+
+        const alone = layers(q.specFor(fixedFee));
+        expect(alone.map((l) => l.encoding.y.field)).toEqual(["Hours", "HoursOther"]);
+        const scale = (l: Layer) => (l.encoding.xOffset as unknown as { scale: { domain: string[]; paddingOuter?: number } }).scale;
+        expect(scale(alone[0]).domain).toEqual(["Synerion"]);
+        // Same bar width as in a pair: 1 / (1 + 2 × 0.58) ≈ 0.86 / 1.86.
+        expect(1 / (1 + 2 * (scale(alone[0]).paddingOuter ?? 0))).toBeCloseTo(0.86 / 1.86, 2);
+
+        const paired = layers(q.specFor(tm));
+        expect(paired.filter((l) => l.mark.type === "bar")).toHaveLength(4);
+        expect(scale(paired[0]).domain).toEqual(["Synerion", "Project Ops"]);
+    });
+
+    it("says which series a result draws, for the legend (Ion, 2026-12-08)", () => {
+        const c = projectsTrendColumns;
+        const table = (rows: (number | null)[][]) =>
+            ({ columns: [c.hours, c.hoursFixedFee, c.hoursOther, c.billed, c.plannedHours].map((name) => ({ name })), rows }) as unknown as QueryTable;
+        // GTA-401-02 (T&M): no Fixed Fee hours.
+        expect(trendSeries(table([[353, 0, 353, 353, 323], [360, null, 360, null, 320]]))).toEqual({ fixedFee: false, projectOps: true, plan: true });
+        // MOS-401-10 (Fixed Fee only): no Project Ops bar, no T&M plan.
+        expect(trendSeries(table([[1107, 1107, 0, null, 0], [1255, 1255, 0, null, 0]]))).toEqual({ fixedFee: true, projectOps: false, plan: false });
     });
 
     it("drops the budget line when the selection has no T&M plan, and keeps a full chart's week width with fewer weeks", () => {
